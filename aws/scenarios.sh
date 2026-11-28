@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# 段 D の D1-b-2: D1 の 14 のシナリオ（画面の 8 を除く）を、AWS の中の 1 つのタスクで回す（aws/scenarios.yaml）。実行すると費用が出る。
+# 段 D の攻撃のシナリオ（画面の 8 と 24 を除く）を、AWS の中の 1 つのタスクで回す（aws/scenarios.yaml）。実行すると費用が出る。
+# 回す試験は、2 つめの引数で選ぶ。d1 は D1 の 14 件（D1-b-2）、d2 は D2 の 11 件。既定は d1。
 # 前提: GEKKO13_SCENARIOS=true aws/deploy.sh で、確かめの役の SPIRE の登録を作り、aws/scale.sh up で主の流れを起こしてあること。
 # 使い方:
-#   aws/scenarios.sh up        確かめの役のイメージを作って送り、スタックを作るか更新する（毎回 RunId を変え、新しいタスクが 1 回回す）
-#   aws/scenarios.sh results   いまのタスクの記録を待って、local/run/scenarios/d1-aws.jsonl に写す（local/down.sh で消えるので、先に写す）
+#   aws/scenarios.sh up [d1|d2]       確かめの役のイメージを作って送り、スタックを作るか更新する（毎回 RunId を変え、新しいタスクが 1 回回す）
+#   aws/scenarios.sh results [d1|d2]  いまのタスクの記録を待って、local/run/scenarios/<d1|d2>-aws.jsonl に写す（local/down.sh で消えるので、先に写す）
 #   aws/scenarios.sh down      スタックを消す（消すのは持ち主に確かめてから。そのあと GEKKO13_SCENARIOS なしで deploy.sh を回すと、登録が消える）
 # 役のタスクは、テンプレートの DesiredCount（1）で起き、スタックを消すと止まる。スクリプトでタスク数を変えない。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE=${1:?up、results、down のどれかを渡す}
+SUITE=${2:-d1}
+case $SUITE in d1 | d2) ;; *) echo "回す試験は d1 か d2: $SUITE" >&2; exit 2 ;; esac
 # shellcheck source=aws/lib.sh
 . aws/lib.sh
 STACK=$PREFIX-scenarios
@@ -48,20 +51,23 @@ up)
     "SpiffeHelperImage=$(param_of "$PREFIX-flow" SpiffeHelperImage)" \
     "RpId=$(param_of "$PREFIX-flow" RpId)" \
     "ScenariosImage=$(dualstack "$APP_REPO"):$TAG" \
+    "Suite=$SUITE" \
     "RunId=$(date -u +%Y%m%dT%H%M%SZ)"
-  echo "確かめの役のタスクを起こした。記録は aws/scenarios.sh results で写す"
+  echo "確かめの役のタスクを起こした（$SUITE）。記録は aws/scenarios.sh results $SUITE で写す"
   ;;
 results)
   TASK=$(current_task)
   [ -n "$TASK" ] && [ "$TASK" != None ] || { echo "確かめの役のタスクがない" >&2; exit 1; }
   STREAM=scenarios/runner/$TASK
-  OUT=local/run/scenarios/d1-aws.jsonl
+  OUT=local/run/scenarios/$SUITE-aws.jsonl
   mkdir -p "$(dirname "$OUT")"
   # 終わりの行（SCENARIO_DONE）が出るまで、最大 20 分待つ
   for _ in $(seq 1 120); do
     LINES=$(aws logs filter-log-events --region "$REGION" --log-group-name "$LOG_GROUP" --log-stream-names "$STREAM" \
       --filter-pattern '"SCENARIO_"' --query 'events[].message' --output text 2>/dev/null | tr '\t' '\n' || true)
     if grep -q '^SCENARIO_DONE' <<<"$LINES"; then
+      # 別の試験を回したタスクの記録を、取り違えて写さない
+      grep -q "^SCENARIO_START .*suite=$SUITE " <<<"$LINES" || { echo "いまのタスクは $SUITE を回していない" >&2; grep '^SCENARIO_START' <<<"$LINES" >&2; exit 1; }
       sed -n 's/^SCENARIO_RECORD //p' <<<"$LINES" >"$OUT"
       grep '^SCENARIO_START\|^SCENARIO_DONE' <<<"$LINES"
       echo "記録 $(grep -c . "$OUT") 件を $OUT に写した（タスク $TASK）"

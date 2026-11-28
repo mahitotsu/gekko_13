@@ -4,7 +4,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # 役は auth、sales-agent、insurer-mcp、insurer-backend を Service Connect の名前で呼ぶ。Service Connect はサービスのタスクでしか使えないので
 # （単独のタスクは支えない。ECS の資料）、RunTask ではなく、1 タスクのサービスにする。ECS Exec は使わない（D1-b-2 の計画）。
 # 役の身元は、ファミリー（$Prefix-scenarios）とコンテナの名前（svid-helper-<役>）の組で決まる。登録は ecs のスタックの ScenarioRoles。
-# runner は 14 件を 1 回回し、記録をログに書いてから、止まらずに待つ（止まると、サービスが同じ試験を回し直すため）。回し直しは RunId を変える。
+# runner は Suite の試験（d1 は D1 の 14 件、d2 は D2 の 11 件）を 1 回回し、記録をログに書いてから、止まらずに待つ（止まると、サービスが同じ試験を回し直すため）。回し直しは RunId を変える。
 # CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
 Description: >-
   gekko13 D1 attack scenarios (stage D1-b-2), created only while verifying. One service with one task: six spiffe-helper
@@ -45,6 +45,11 @@ Parameters:
     Type: String
     Default: "1"
     Description: Change this to run the scenarios again (a new task definition starts a new task)
+  Suite:
+    Type: String
+    Default: d1
+    AllowedValues: [d1, d2]
+    Description: Which scenario tests to run (test/scenarios/<Suite>.test.ts)
 
 Resources:
   ScenariosTask:
@@ -182,19 +187,20 @@ Resources:
               for i in $(seq 1 60); do
               n=0; for r in customer-app sales-agent mcp-1 intruder operator auditor; do [ -s /svid/$r/svid.pem ] && n=$((n+1)); done;
               [ $n = 6 ] && [ -s /svid/customer-app/jwt_svid.token ] && break; sleep 2; done;
-              echo "SCENARIO_START run=$RUN_ID svids=$n";
-              node_modules/.bin/vitest run --config vitest.scenarios.config.ts test/scenarios/d1.test.ts; code=$?;
+              echo "SCENARIO_START run=$RUN_ID suite=$SUITE svids=$n";
+              node_modules/.bin/vitest run --config vitest.scenarios.config.ts "test/scenarios/$SUITE.test.ts"; code=$?;
               [ -f "$SCENARIO_OUT" ] && sed 's/^/SCENARIO_RECORD /' "$SCENARIO_OUT";
               echo "SCENARIO_DONE exit=$code"; exec sleep infinity
           Environment:
             - { Name: RUN_ID, Value: !Ref RunId }
+            - { Name: SUITE, Value: !Ref Suite }
             - { Name: PROBE_MODE, Value: process }
             - { Name: SVID_ROOT, Value: /svid }
             - { Name: TRUST_DOMAIN, Value: gekko13.internal }
             - { Name: PUBLIC_ORIGIN, Value: !Sub "https://${RpId}" }
             - { Name: ENTRY_URL, Value: !Sub "https://${RpId}" }
             - { Name: RP_ID, Value: !Ref RpId }
-            - { Name: SCENARIO_OUT, Value: /tmp/d1-aws.jsonl }
+            - { Name: SCENARIO_OUT, Value: !Sub "/tmp/${Suite}-aws.jsonl" }
           Secrets:
             - { Name: DEMO_PASSWORD, ValueFrom: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DemoPasswordParameter}" }
           MountPoints:
