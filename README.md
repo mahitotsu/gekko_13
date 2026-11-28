@@ -5,7 +5,7 @@
 **読み手:** この検証に後から加わる開発者と、新しい会話の AI エージェント。AWS と OAuth の基礎は知っている前提。読むと、今どこまで確かめたかと、自分で回す方法が分かる。
 
 ## 答え
-- **基盤（第 1 部）:** ECS on EC2 と SPIRE で、ワークロードの身元と mTLS を、インスタンスの数と AZ に依らず作れた。事実は [findings.md](docs/findings.md) の 1〜3 節。
+- **基盤（第 1 部）:** ECS on EC2 と SPIRE で、ワークロードの身元と mTLS を、インスタンスの数と AZ に依らず作れた。事実は [findings.md](docs/knowledge/README.md#事実の索引) の 1〜3 節。
 - **仕組み（第 2 部。完成）:** gekko_11 の 7 つのサービスを ECS に載せ、防御がすべてある状態で、27 のシナリオすべての手口が止まった（手元と AWS）。インスタンスを 1 台止めても、主の流れは照合と監査まで続いた。結論と信頼できる範囲は [report.md](docs/report.md)。
 - **費用と待ち時間:** 使わない間は月約 0.7 ドル、動かす間は 1 時間約 0.2 ドル（どちらも請求からの推定）。0 から使えるまで 5〜7 分かかる。
 
@@ -15,8 +15,8 @@
 | この検証が扱う問題と、価値と、言えないこと | [docs/purpose.md](docs/purpose.md) |
 | 結論と、どこまで信じてよいか | [docs/report.md](docs/report.md) |
 | 何を確かめ、何を合格とするか | [docs/plan.md](docs/plan.md) |
-| 確かめた事実と、未確認の点 | [docs/findings.md](docs/findings.md) |
-| なぜその作りにしたか | [docs/design-decisions.md](docs/design-decisions.md) |
+| 確かめた事実と、未確認の点 | [docs/findings.md](docs/knowledge/README.md#事実の索引) |
+| なぜその作りにしたか | [docs/design-decisions.md](docs/knowledge/README.md#判断の索引) |
 | 手元と AWS での動かし方と後片付け | [docs/runbook.md](docs/runbook.md) |
 | いつ何をしたか | [docs/log.md](docs/log.md) |
 | 用語の意味 | [docs/glossary.md](docs/glossary.md) |

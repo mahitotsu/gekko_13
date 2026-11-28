@@ -1,6 +1,6 @@
 # 基盤の動かし方と後片付け
 
-**この文書の読み手:** この検証の基盤（ECS on EC2、SPIRE、IPv6 だけの AWS）とアプリを自分で動かす開発者。作って、確かめ、インスタンスを起動し、0 にし、片付けるまでを扱う。何を確かめるかは [plan.md](plan.md)、判断の理由は [design-decisions.md](design-decisions.md)、用語は [用語集](glossary.md)。
+**この文書の読み手:** この検証の基盤（ECS on EC2、SPIRE、IPv6 だけの AWS）とアプリを自分で動かす開発者。作って、確かめ、インスタンスを起動し、0 にし、片付けるまでを扱う。何を確かめるかは [plan.md](plan.md)、判断の理由は [design-decisions.md](knowledge/README.md#判断の索引)、用語は [用語集](glossary.md)。
 
 ## 要旨
 - AWS は `aws/deploy.sh` で作り、`aws/scale.sh up` でインスタンスを起動し、`aws/scale.sh down` でタスクとインスタンスを 0 にする。
@@ -50,7 +50,7 @@ node scripts/ui-flow.ts
 
 期待する結果: `1 ログイン` から `8c 監査の担当は顧客のアプリにログインできない` までの行がどれも `"ok":true` で、最後に `"判定","ok":true` と出る。8 の段は、監査の担当（kansa）が別のブラウザで `/audit` にログインして確かめる。顧客は監査の画面を、監査の担当は顧客のアプリを、ログインサーバーの画面で断られる。事務サービス（Python）の試験は `scripts/test-python.sh`、監査サービス（Go）の試験は `scripts/test-go.sh` で回る（`npm test` も回す）。保険会社のシステム（Java）の試験は、イメージのビルドの中で回る。
 
-ホストが眠ったあとは、手元の SPIRE の agent が立ち直れず、SVID が書かれないことがある（[findings 5-22](findings.md#5-22-手元で主の流れの-27-段がenvoy-なしで通ったサービスのトークンの確かめはtypescriptpythonjava-の-3-つで共通の例-15-件の判定が全部一致した)）。そのときは `local/up.sh agent` で agent だけを立て直す（`local/down.sh` は `local/run` を全部消すので使わない）。
+ホストが眠ったあとは、手元の SPIRE の agent が立ち直れず、SVID が書かれないことがある（[findings 5-22](knowledge/findings/5-22.md)）。そのときは `local/up.sh agent` で agent だけを立て直す（`local/down.sh` は `local/run` を全部消すので使わない）。
 
 手元だけで使う切り方が 2 つある。どちらも `local/up.sh` に環境変数を付けて立てたときだけ働き、AWS のタスク定義には付けない。
 
@@ -83,7 +83,7 @@ npx vitest run --config vitest.scenarios.config.ts test/scenarios/d2.test.ts tes
 各件の手口と、断られた応答は、`local/run/scenarios/` の JSONL に 1 行ずつ残る（`SCENARIO_OUT` で置き場所を替えられる）。`"harmed":true` の行があれば、被害が出ている。確かめの役のコンテナは `gekko13-probe-` で始まり、`local/up.sh probes` を回し直すと立て直される。
 
 ## 攻撃のシナリオを AWS で確かめる
-D1 の 15 か D2 の 12 のシナリオを、AWS の基盤で回す。画面のシナリオ（D1 は 8、D2 は 24）を除く件は、確かめの役と試験の本体を 1 つのタスクで動かす（[判断 66](design-decisions.md)）。画面のシナリオは、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
+D1 の 15 か D2 の 12 のシナリオを、AWS の基盤で回す。画面のシナリオ（D1 は 8、D2 は 24）を除く件は、確かめの役と試験の本体を 1 つのタスクで動かす（[判断 66](knowledge/README.md#判断の索引)）。画面のシナリオは、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
 
 1. 確かめの役の SPIRE の登録を作って送り、主の流れを起こす。
 
@@ -140,7 +140,7 @@ GEKKO13_AZS=2 GEKKO13_MAX_HOSTS=2 aws/deploy.sh
 | 7 | entry | 入口のリバースプロキシ |
 | 8 | edge | ディストリビューション |
 
-db は、初めて作るときに 10 分ほどかかる。初めて作った直後は、タスクもインスタンスも 0 のままである。`aws/scale.sh up` で起こすと、どのサービスも 2 タスクで動く。2 つの AZ に散らすので、インスタンスは 2 台以上になる。サービスを新しく足したときは、送ったあとに、そのサービスを呼ぶ側のタスクを入れ替える（[findings 5-23](findings.md#5-23-aws-でも主の流れの-27-段が-cloudfront-を通して通った同時に作った-service-connect-のサービスどうしはタスクを入れ替えるまで互いの名前を引けなかった)）。
+db は、初めて作るときに 10 分ほどかかる。初めて作った直後は、タスクもインスタンスも 0 のままである。`aws/scale.sh up` で起こすと、どのサービスも 2 タスクで動く。2 つの AZ に散らすので、インスタンスは 2 台以上になる。サービスを新しく足したときは、送ったあとに、そのサービスを呼ぶ側のタスクを入れ替える（[findings 5-23](knowledge/findings/5-23.md)）。
 
 `aws/deploy.sh` は、初めて回すときに、秘密を作って SSM の SecureString に置く。Aurora の管理者とサービスごとのパスワード、auth の署名鍵、SPIRE のルート CA の鍵と証明書である。どれも、すでにあれば作り直さない。SPIRE のルート CA は、鍵と証明書の片方だけがあると止まる（作り直すと、トラストアンカーが替わるため）。ディストリビューションを初めて作ったときは、keycloak が 0 タスクのままになる（ディストリビューションのドメイン名から、自分の URL を作るため）。そのときは、もう一度 `aws/deploy.sh` を回してから、`aws/scale.sh up` で起こす。
 
@@ -152,7 +152,7 @@ aws/scale.sh up      # Running を true にし、全部のサービスが 2 に�
 aws/scale.sh down    # Running を false にし、タスクが 0 になったら ASG の希望台数も 0 にして、インスタンスが 0 になるまで待つ
 ```
 
-タスク数は、3 つのスタックのパラメーター `Running` だけで決まる（[判断 61](design-decisions.md)）。`update-service` で直接変えない。スタックが更新中なら、`scale.sh` は何も変えずに止まる。急いで止めるときは、`GEKKO13_CANCEL=1 aws/scale.sh down` で更新を取り消してから 0 にする。`aws/deploy.sh` は `Running` を変えず、0 台のときは 0 台のまま送る。3 つのスタックの値がそろわないか、実際のタスク数と合わなければ、止まる。そのときは `aws/scale.sh` でそろえる。
+タスク数は、3 つのスタックのパラメーター `Running` だけで決まる（[判断 61](knowledge/README.md#判断の索引)）。`update-service` で直接変えない。スタックが更新中なら、`scale.sh` は何も変えずに止まる。急いで止めるときは、`GEKKO13_CANCEL=1 aws/scale.sh down` で更新を取り消してから 0 にする。`aws/deploy.sh` は `Running` を変えず、0 台のときは 0 台のまま送る。3 つのスタックの値がそろわないか、実際のタスク数と合わなければ、止まる。そのときは `aws/scale.sh` でそろえる。
 
 期待する結果: `up` は数分で `安定した（台 N 台）` と出る。主の流れのサービスを足してからは、起動の途中で 6 台まで増え、安定すると 3 台ほどになった（2026-11-22）。`down` は約 3 分で `台が 0 になった` と出る。SPIRE の登録と、Keycloak と auth のデータは Aurora に残り、ルート CA も変わらないので、`up` のあとも作り直しは要らない。Aurora が止まっていれば、SPIRE server のタスクの db-init が、再開するまで待つ（約 15 秒）。
 
@@ -208,7 +208,7 @@ GEKKO13_STOP_HOW=asg aws/d1a3-failover.sh   # ASG を通して止める（ライ
 - 止めたあとは、ASG が代わりのインスタンスを起こす。終わったら `aws/scale.sh down` で 0 に戻す。
 - 結果は `local/run/d1a3-failover/<時刻>/result.md` に書く（`local/down.sh` で消えるので、残すものは先に写す）。
 
-期待する結果: `止めたあとの続き` と `止めてから 60 秒後に新しく始めた流れ` が、どちらも `yes` になる。入口の失敗の数は 0 になる。1 回は約 10 分（止めてから 480 秒、入口を見続ける）。起こす、送る、2 つの止め方、0 に戻すまでを通すと、約 45 分で約 0.3 ドルだった（推定。2026-11-24。[findings 5-34](findings.md#5-34-インスタンスを-1-台止めても主の流れが照合と監査まで通った)）。
+期待する結果: `止めたあとの続き` と `止めてから 60 秒後に新しく始めた流れ` が、どちらも `yes` になる。入口の失敗の数は 0 になる。1 回は約 10 分（止めてから 480 秒、入口を見続ける）。起こす、送る、2 つの止め方、0 に戻すまでを通すと、約 45 分で約 0.3 ドルだった（推定。2026-11-24。[findings 5-34](knowledge/findings/5-34.md)）。
 
 どこで待ったかは、各サービスのログの `call_retry` の行で読む。`phase` は `handshake`（握手で黙った）か `response`（つないだあとの失敗）、`ms` はその 1 回の経過、`retried` は送り直したかである。
 
@@ -249,7 +249,7 @@ SSM のパラメーターは、スタックの外で作ったので、`aws ssm d
 - `/gekko13/spire/` の root-key と root-cert、bundle endpoint の bundle-tls-key と bundle-tls-cert
 - `/gekko13/login/` の demo-password
 
-SPIRE のルート CA を消すと、次に作るときは新しい根になる。最後に、`list-namespaces` に `svc.gekko13.internal` が残っていないかを確かめる。残っていれば、月額のかかるホストゾーンも残っている（[findings 2-5](findings.md#2-5-作成中に巻き戻すとcloud-map-の名前空間がスタックの外に残った)）。
+SPIRE のルート CA を消すと、次に作るときは新しい根になる。最後に、`list-namespaces` に `svc.gekko13.internal` が残っていないかを確かめる。残っていれば、月額のかかるホストゾーンも残っている（[findings 2-5](knowledge/findings/2-5.md)）。
 
 ローカルは `local/down.sh` で消す。消えるのは、`gekko13=1` のラベルを付けたコンテナ、`gekko13` のネットワークとボリューム、`local/run/` の全部。
 
@@ -278,15 +278,15 @@ SPIRE のルート CA を消すと、次に作るときは新しい根になる�
 - **SPIRE server のタスクが起きず、db-init のログに `Aurora を待つ` が続く:** Aurora に届かないか、証明書が合わない。3 分で、最後の誤りを出して止まる。インスタンスのグループから Aurora の 5432 への出口の規則（db のスタック）と、`/gekko13/db/ca` が `aws/rds-ca.pem` と同じかを確かめる。
 - **新しいインスタンスの spire-agent が、最初の数十秒、止まっては再起動する:** EFS の最初のバンドルが、新しいルート CA に替わる前の古いもののことがある。SPIRE server のタスクの registrar が書き直せば収まる（推定）。
 - **`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`:** Node.js の型の取り除きは `node_modules` の中で動かない。パッケージは相対パスで読む。
-- **`aws/deploy.sh` が、テンプレートの検査で止まる:** テンプレートのコメント以外の行に、日本語がある。CloudFormation は、ASCII 以外の文字を「?」に置き換える。Description と Metadata は英語で書き、日本語は `#` のコメントに移す（[findings 2-1](findings.md#2-1-cloudformation-はテンプレートの-ascii-以外の文字をに置き換えた)）。
-- **ECS のスタックが `ROLLBACK_COMPLETE` になった:** そのままでは作り直せない。資源が残っていないのを確かめてから消し、作り直す。作成中に巻き戻ったときは、Cloud Map の名前空間がスタックの外に残ることがあるので、`aws servicediscovery list-namespaces` で確かめる（[findings 2-5](findings.md#2-5-作成中に巻き戻すとcloud-map-の名前空間がスタックの外に残った)）。
-- **手元の spire-agent が落ち続け、各サービスの SVID の期限が切れる:** agent のログに `x509svid: could not verify leaf certificate` が出る。agent が持つバンドルが古い（[findings 5-29](findings.md#5-段-d)）。`local/up.sh agent` を回す。バンドルと join token を新しくして agent を作り直し、各サービスの `-helper` を再起動し、SVID が書き直されるまで待つ。
-- **spire-agent のタスクが、止まっては再起動する:** インスタンスを起動した直後の 1 分ほどは、agent が server より先に起きる。そのため、server に届かずに止まる。server が起きれば安定する。server がいないまま 5 分ほどたつと、agent の SVID が切れて止まり続ける（[findings 3-4](findings.md#3-4-server-が-5-分ほどいないとagent-は自分の-svid-が切れて止まった)）。spire-server のサービスが動いているかを見る。
+- **`aws/deploy.sh` が、テンプレートの検査で止まる:** テンプレートのコメント以外の行に、日本語がある。CloudFormation は、ASCII 以外の文字を「?」に置き換える。Description と Metadata は英語で書き、日本語は `#` のコメントに移す（[findings 2-1](knowledge/findings/2-1.md)）。
+- **ECS のスタックが `ROLLBACK_COMPLETE` になった:** そのままでは作り直せない。資源が残っていないのを確かめてから消し、作り直す。作成中に巻き戻ったときは、Cloud Map の名前空間がスタックの外に残ることがあるので、`aws servicediscovery list-namespaces` で確かめる（[findings 2-5](knowledge/findings/2-5.md)）。
+- **手元の spire-agent が落ち続け、各サービスの SVID の期限が切れる:** agent のログに `x509svid: could not verify leaf certificate` が出る。agent が持つバンドルが古い（findings [5-29](knowledge/findings/5-29.md)）。`local/up.sh agent` を回す。バンドルと join token を新しくして agent を作り直し、各サービスの `-helper` を再起動し、SVID が書き直されるまで待つ。
+- **spire-agent のタスクが、止まっては再起動する:** インスタンスを起動した直後の 1 分ほどは、agent が server より先に起きる。そのため、server に届かずに止まる。server が起きれば安定する。server がいないまま 5 分ほどたつと、agent の SVID が切れて止まり続ける（[findings 3-4](knowledge/findings/3-4.md)）。spire-server のサービスが動いているかを見る。
 - **agent が「attestation data has already been used」で止まる:** aws_iid は、同じインスタンスで一度しか確認を通さない。ホストの `/var/lib/gekko13/spire-agent` が消えたときに起きる。インスタンスを入れ替える（`scale.sh down` と `up`）。
-- **ホストの中を見たい:** IPv6 だけのインスタンスは、Session Manager に登録されなかった（[findings 2-11](findings.md#2-11-ipv6-だけのインスタンスはsession-manager-に登録されなかった)）。サブネットに IPv4 の経路がないので、公開 IPv4 を付けて入る逃げ道もない。中の様子は、CloudWatch Logs と ECS の API で見る。
-- **`aws/deploy.sh` が「Templates with a size greater than 51,200 bytes」で止まる:** 送る前のコメントの除去が効いていない。`aws/deploy.sh` は ECS とアプリのテンプレートの行頭のコメントを除いてから送る。コメントでない行が増えて 51,200 バイトを超えたら、テンプレートをさらに分ける（[findings 4-12](findings.md#4-12-日本語のコメントを含めた-ecs-のテンプレートは直接送れる大きさ51200-バイトを超えた)）。
-- **起動テンプレートを変えたのに、インスタンスが古いまま:** スタックの更新の前から起きていたインスタンスは、古い起動テンプレートのまま残る。インスタンスの大きさを変えたときは、`aws/scale.sh down` で 0 にしてから起動する（[findings 4-14](findings.md#4-14-ecs-のスタックの更新が止まる前に起きたインスタンスは古い起動テンプレートのまま残った)）。
-- **auth が「Error reading certificate or key from file」で起きない:** インスタンスの helper の設定（`/etc/gekko13/spire/helper.conf`）に `key_file_mode = 0640` がない。古い起動テンプレートのインスタンスで起きる。インスタンスを入れ替える（[findings 4-13](findings.md#4-13-spiffe-helper-は-root-で動き鍵を-0600-で書いたのでroot-でない利用者のアプリは鍵を読めなかった)）。
+- **ホストの中を見たい:** IPv6 だけのインスタンスは、Session Manager に登録されなかった（[findings 2-11](knowledge/findings/2-11.md)）。サブネットに IPv4 の経路がないので、公開 IPv4 を付けて入る逃げ道もない。中の様子は、CloudWatch Logs と ECS の API で見る。
+- **`aws/deploy.sh` が「Templates with a size greater than 51,200 bytes」で止まる:** 送る前のコメントの除去が効いていない。`aws/deploy.sh` は ECS とアプリのテンプレートの行頭のコメントを除いてから送る。コメントでない行が増えて 51,200 バイトを超えたら、テンプレートをさらに分ける（[findings 4-12](knowledge/findings/4-12.md)）。
+- **起動テンプレートを変えたのに、インスタンスが古いまま:** スタックの更新の前から起きていたインスタンスは、古い起動テンプレートのまま残る。インスタンスの大きさを変えたときは、`aws/scale.sh down` で 0 にしてから起動する（[findings 4-14](knowledge/findings/4-14.md)）。
+- **auth が「Error reading certificate or key from file」で起きない:** インスタンスの helper の設定（`/etc/gekko13/spire/helper.conf`）に `key_file_mode = 0640` がない。古い起動テンプレートのインスタンスで起きる。インスタンスを入れ替える（[findings 4-13](knowledge/findings/4-13.md)）。
 - **インスタンスが予告なく入れ替わった:** スポットの中断か、中断の危険が高まったインスタンスの入れ替え（CapacityRebalance）である。ECS のエージェントが、予告を受けてタスクを別のインスタンスへ逃がす。1 タスクのサービス（主の流れの 5 つ）は、別のインスタンスで起き直すまで止まり、メモリに持つ状態（セッション、会話、契約）は消える（推定。冗長化は D1-a3 で行う）。spire-server、auth、keycloak は 2 タスクで、データは Aurora に残る。`aws autoscaling describe-scaling-activities` で理由を見る。
 - **CloudFront を通すと 503 の `no target` になる:** リバースプロキシが、送り先の SRV を見つけられない。タスクが正常でないか、まだ起きていない。`aws servicediscovery get-instances-health-status --service-id <id>` で見る（id は `gekko13-apps` か `gekko13-flow` の出力）。タスクのヘルスチェックのパスが 200 を返すかを確かめる。
 - **CloudFront を通すと 502 の `bad gateway` になる:** リバースプロキシが、見つけたタスクにつながらない。リバースプロキシの記録の `upstream-failed` を見る。インスタンスのグループが、リバースプロキシのグループから動的なポート（32768〜65535）を受けているかを確かめる。
