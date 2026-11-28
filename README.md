@@ -5,13 +5,14 @@
 **読み手:** この検証に後から加わる開発者と、新しい会話の AI エージェント。AWS と OAuth の基礎は知っている前提。読むと、今どこまで確かめたかと、自分で回す方法が分かる。
 
 ## 答え
-- **基盤（確かめた）:** ECS on EC2 と SPIRE で、ワークロードの身元と mTLS を、インスタンスの数と AZ に依らず作れた。インスタンスを 0 にすれば、費用は月 1 ドル未満の固定費だけになる（推定）。事実は [findings.md](docs/findings.md) の 1〜3 節。
-- **第 2 部（途中。段 D の D1-a3 まで）:** gekko_11 の 7 つのサービスを、TypeScript、Java、Python、Go で ECS に載せた。主の流れ（ログインから照合と監査まで）は、CloudFront を通して AWS で通った（[findings 5-23](docs/findings.md#5-23-aws-でも主の流れの-27-段が-cloudfront-を通して通った同時に作った-service-connect-のサービスどうしはタスクを入れ替えるまで互いの名前を引けなかった)、[5-24](docs/findings.md#5-24-aws-でも監査の画面で主の流れの契約が食い違いなしと出た書いた者はログストリームの名前で決められた最初の作りでは一覧の画面が入口の待ちの上限を超えた)）。状態を Aurora に移して 2 タスクにし、インスタンスを 1 台止めても、主の流れが最後まで通った（[findings 5-34](docs/findings.md#5-34-インスタンスを-1-台止めても主の流れが照合と監査まで通った)）。営業 AI エージェントは台本で動いており、本物の Claude での確かめが残る。
-- **第 1 部の文書:** 第 2 部で使い続ける事実と判断は、第 2 部の文書へ移した。第 1 部の文書は消した。読むときは、git の履歴（コミット `0a9b494` の `docs/phase1/`）から読む。
+- **基盤（第 1 部）:** ECS on EC2 と SPIRE で、ワークロードの身元と mTLS を、インスタンスの数と AZ に依らず作れた。事実は [findings.md](docs/findings.md) の 1〜3 節。
+- **仕組み（第 2 部。完成）:** gekko_11 の 7 つのサービスを ECS に載せ、防御がすべてある状態で、27 のシナリオすべての手口が止まった（手元と AWS）。インスタンスを 1 台止めても、主の流れは照合と監査まで続いた。結論と信頼できる範囲は [report.md](docs/report.md)。
+- **費用と待ち時間:** 使わない間は月約 0.7 ドル、動かす間は 1 時間約 0.2 ドル（どちらも請求からの推定）。0 から使えるまで 5〜7 分かかる。
 
 ## 読む順番
 | 知りたいこと | 読む文書 |
 |---|---|
+| 結論と、どこまで信じてよいか | [docs/report.md](docs/report.md) |
 | 何を確かめ、何を合格とするか | [docs/plan.md](docs/plan.md) |
 | 確かめた事実と、未確認の点 | [docs/findings.md](docs/findings.md) |
 | なぜその作りにしたか | [docs/design-decisions.md](docs/design-decisions.md) |
@@ -27,7 +28,7 @@ npm ci
 npm test
 ```
 
-期待する結果: 型の検査と lint が通り、TypeScript の試験が `106 passed`、Python の試験が `25 passed`、Go の試験が `ok` になる。Java の試験は、イメージのビルドの中で回る。
+期待する結果: 型の検査と lint が通り、TypeScript の試験が `118 passed`、Python の試験が `28 passed`、Go の試験が `ok` になる。Java の試験は、イメージのビルドの中で回る。
 
 主の流れを手元で通すときは、`local/up.sh` で全部のサービスを立て、Docker のブラウザで `node scripts/ui-flow.ts` を回す。AWS で作って動かす手順も含めて、[docs/runbook.md](docs/runbook.md) にある。
 
