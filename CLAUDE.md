@@ -13,25 +13,27 @@
 | この検証が扱う問題、確かめ方、価値と言えないこと（技術の分からない人にも分かる原典） | `docs/purpose.md` |
 | 結論、理由、信頼できる範囲、目的に対して足りないこと | `docs/report.md` |
 | 何を確かめ、どう測るか。予測と合格の基準 | `docs/plan.md` |
-| 実機で確かめた個別の事実（日付つき） | `docs/findings.md` |
-| 設計の判断、理由、退けた案 | `docs/design-decisions.md` |
+| 実機で確かめた個別の事実（日付つき）。1 件 1 ファイル | `docs/knowledge/findings/<章>-<番号>.md` |
+| 設計の判断、理由、退けた案。1 件 1 ファイル | `docs/knowledge/decisions/<番号>.md` |
+| 要件、シナリオ、防御の番号の定義 | `docs/knowledge/scenarios.md` |
 | 日付つきの実施、結果、費用 | `docs/log.md` |
 | 用語と略称 | `docs/glossary.md` |
 
 - 人が読む文書は日本語。AI を主語にしない（「私」「Claude」「ユーザー確認済み」と書かない）。
-- 日付・状況・費用の実績は、設計や結論の文書に書かない。`docs/log.md` と `docs/findings.md` に書く。
+- 日付・状況・費用の実績は、設計や結論の文書に書かない。`docs/log.md` と、事実の根拠（`docs/knowledge/findings/`）に書く。
 - このリポジトリだけで完結させる。gekko_11 と gekko_12 は、書くときの参考にする。gekko_13 に要る内容は gekko_13 の文書として書き起こし、読み手にほかのリポジトリを読ませる前提を置かない（記述が似てもよい）。gekko_11 の番号（「gekko_11 の D-41」など）で引かない。シナリオと防御の番号は gekko_13 の番号として `docs/knowledge/scenarios.md` で定義してあり、そこを引く。コードのコメントに残る gekko_11 の番号は、次の段で書き直す。
 - 第 1 部の文書（`docs/phase1/`）は消した。第 1 部の事実や判断が要るときは、git の履歴（コミット `0a9b494`）から読み、写さずに第 2 部の文書へ移す。
 
 ## 作業の約束事
+- 事実と判断を足す・直すときは、`docs/knowledge/README.md` の規則に従う（1 件 1 ファイル、番号は使い回さない、索引の表にも足す）。
 - 合格の基準は `docs/plan.md` にあり、結果を見てから変えない。変えるときは、変えた理由と日付を `docs/log.md` に書く。
 - 月額の固定費がかかる AWS の部品は、採る前に持ち主に確かめる。AWS に資源を作る前にも確かめる。
-- AWS のドキュメントと実際の挙動が食い違うときは、実測を優先し、日付と一緒に `docs/findings.md` に記録する。
+- AWS のドキュメントと実際の挙動が食い違うときは、実測を優先し、日付と一緒に事実（`docs/knowledge/findings/`）に記録する。
 
 ## つまずきやすい点
 - この環境には `docker compose` がない。ローカルの環境は `local/up.sh` が `docker run` で立てる。
 - Node.js の型の取り除きは `node_modules` の中では動かない。パッケージは相対パス（`../../../packages/...`）で読む。
-- アプリは自分で mTLS を終える。身元の確認をサイドカーに任せない。Service Connect の Envoy は TCP の中継だけに使い、Service Connect の TLS は使わない（理由は `docs/design-decisions.md`）。
+- アプリは自分で mTLS を終える。身元の確認をサイドカーに任せない。Service Connect の Envoy は TCP の中継だけに使い、Service Connect の TLS は使わない（理由は判断 1、7。`docs/knowledge/decisions/`）。
 - CloudFormation のテンプレートの Description と Metadata は英語で書く。CloudFormation が ASCII 以外の文字を「?」に置き換えるため。`scripts/check-templates.sh` が、コメント以外の日本語を止める。
 - `local/down.sh` は `local/run/` を全部消す。AWS の結果や控えも消えるので、残すものは先に写す。
 - AWS に送るときは、先にコミットする。イメージのタグは、イメージごとの材料のコミットした中身から作り（`scripts/image-tag.sh`）、材料にコミットしていない変更があると `aws/deploy.sh` が止まる。材料が同じなら、コミットが変わっても作り直さず、タスクも入れ替わらない。イメージに入れるファイルを増やしたり減らしたりしたら、`aws/deploy.sh` のタグの材料もそろえる。

@@ -1,6 +1,6 @@
 # 基盤の動かし方と後片付け
 
-**この文書の読み手:** この検証の基盤（ECS on EC2、SPIRE、IPv6 だけの AWS）とアプリを自分で動かす開発者。作って、確かめ、インスタンスを起動し、0 にし、片付けるまでを扱う。何を確かめるかは [plan.md](plan.md)、判断の理由は [design-decisions.md](knowledge/README.md#判断の索引)、用語は [用語集](glossary.md)。
+**この文書の読み手:** この検証の基盤（ECS on EC2、SPIRE、IPv6 だけの AWS）とアプリを自分で動かす開発者。作って、確かめ、インスタンスを起動し、0 にし、片付けるまでを扱う。何を確かめるかは [plan.md](plan.md)、判断の理由は [判断の索引](knowledge/README.md#判断の索引)、用語は [用語集](glossary.md)。
 
 ## 要旨
 - AWS は `aws/deploy.sh` で作り、`aws/scale.sh up` でインスタンスを起動し、`aws/scale.sh down` でタスクとインスタンスを 0 にする。
