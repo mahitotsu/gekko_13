@@ -122,5 +122,4 @@ D2 の止まり方は、12 件とも、測る前に書いた予測の表（plan.
 ## D. 未確認と次の候補
 - 0 から使えるまでの短縮の残り（イメージの取り込みの順、JVM の起動、止める合図で終わらないタスク）。[log.md の次の候補](log.md#次の候補未実施)。
 - auth の交換で、役割 `CUSTOMER` のない A を断るか（[findings 5-25](findings.md#5-段-d)）。
-- 判断 65（握手の前の送り直しを 10 秒まで）は、提案のままである（[design-decisions](design-decisions.md)）。
 - そのほかの未確認: [findings の 6 節](findings.md#6-未確認)。
