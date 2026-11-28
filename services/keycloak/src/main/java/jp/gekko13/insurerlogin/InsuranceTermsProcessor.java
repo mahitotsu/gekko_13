@@ -9,7 +9,7 @@ import org.keycloak.protocol.oidc.rar.InvalidAuthorizationDetailsException;
 import org.keycloak.representations.AuthorizationDetailsJSONRepresentation;
 
 /**
- * 取決めの範囲（RFC 9396 の authorization_details）の形を確かめる（gekko_11 の D-39）。
+ * 取決めの範囲（RFC 9396 の authorization_details）の形を確かめる。
  * 認可の要求とトークンの要求で呼ばれ、形が違えば断る。通った範囲は、製品が A に載せる。
  */
 final class InsuranceTermsProcessor implements AuthorizationDetailsProcessor<AuthorizationDetailsJSONRepresentation> {

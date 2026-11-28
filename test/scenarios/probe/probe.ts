@@ -1,9 +1,9 @@
-// 試験の補助は、相手の JSON を形を決めずに扱う（gekko_11 と同じ）
+// テストの補助は、相手の JSON を形を決めずに扱う（gekko_11 と同じ）
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// 段 D の D1-b の確かめの役（gekko_11 の test/cluster/probe/probe.ts を写して直した）。顧客、乗っ取られた複製、攻撃者、運用の担当、監査の役を演じる。
-// 通信だけを受け持つ。署名（passkey）と内容の組み立ては、試験の側（test/scenarios）が行う。
+// フェーズ D の D1-b のプローブ（gekko_11 の test/cluster/probe/probe.ts を写して直した）。顧客、乗っ取られたレプリカ、攻撃者、運用の担当、監査の役を演じる。
+// 通信だけを受け持つ。署名（passkey）と内容の組み立ては、テストの側（test/scenarios）が行う。
 // 自分の SVID（svid-helper が /svid に書き出す）を使うか、証明書なしで呼ぶ。結果は JSON で標準出力に書く。
-// 役の身元は、svid-helper が受け取る SVID で決まる（本物と同じ SPIFFE ID を持つ複製、登録のない攻撃者など）。
+// 役の ID は、svid-helper が受け取る SVID で決まる（本物と同じ SPIFFE ID を持つ複製、登録のない攻撃者など）。
 // gekko_11 との違い: 名前空間がない。呼び先はサービスの名前（手元は docker の別名、AWS は Service Connect）。ログインサーバーは、
 // 入口のリバースプロキシの /login の下にある（ENTRY_URL で呼び、公開の名前は PUBLIC_ORIGIN）。防御を外す管理のポートはない。
 // 使い方: node test/scenarios/probe/probe.ts <コマンド> '<JSON の引数>'。環境変数 SELF（自分のクライアント ID）、PUBLIC_ORIGIN、ENTRY_URL、RP_ID、DEMO_PASSWORD
@@ -26,14 +26,14 @@ const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN!;
 /** 入口のリバースプロキシを呼ぶ先。手元では docker の名前、AWS では PUBLIC_ORIGIN と同じ */
 const ENTRY_URL = process.env.ENTRY_URL ?? PUBLIC_ORIGIN;
 const CUSTOMER_ORIGIN = PUBLIC_ORIGIN;
-/** passkey の RP ID（入口の名前）。ログインと申込みの署名で同じ passkey を使う（gekko_11 の D-42）。 */
+/** passkey の RP ID（入口の名前）。ログインと申込みの署名で同じ passkey を使う。 */
 const RP_ID = process.env.RP_ID!;
 const PASSWORD = process.env.DEMO_PASSWORD ?? "demo";
 const REDIRECT = `${CUSTOMER_ORIGIN}/callback`;
 const ACCESS_TOKEN = "urn:ietf:params:oauth:token-type:access_token";
 const FORM = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };
 const JSON_HEADERS = { "content-type": "application/json", accept: "application/json" };
-/** 顧客のアプリ（BFF）のクライアント認証。spiffe-helper が書き出した JWT-SVID を示す（D-38、D-41）。 */
+/** 顧客のアプリ（BFF）のクライアント認証。spiffe-helper が書き出した JWT-SVID を示す。 */
 const clientAssertion = () => ({
   client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-spiffe",
   client_assertion: readFileSync(`${SVID_DIR}/jwt_svid.token`, "utf8").trim(),
@@ -124,9 +124,9 @@ const pathOf = (location: unknown) => {
 };
 
 /**
- * 顧客のアプリの BFF の役（D-41）。顧客のアプリと同じ身元で動き、JWT-SVID でクライアント認証する。
+ * 顧客のアプリの BFF の役。顧客のアプリと同じ ID で動き、JWT-SVID でクライアント認証する。
  * 顧客の役: 固定ユーザーで、ログインサーバーにログインし、取決めの範囲に同意して、認可コードと PKCE と DPoP で A を受け取る。
- * 続けて、ログインしたまま P を受け取り、認可サーバーに受信箱の番号を登録する（D-26、D-42）。passkey は、ログインサーバーに登録する。
+ * 続けて、ログインしたまま P を受け取り、認可サーバーに受信箱の番号を登録する。passkey は、ログインサーバーに登録する。
  * 返す authenticator と dpopKey は、手元のテストが署名と proof に使う。
  */
 async function customerSetup(args: { user?: string; terms?: unknown }) {
@@ -165,7 +165,7 @@ async function customerSetup(args: { user?: string; terms?: unknown }) {
 
   // A を受け取る
   const verifier = randomUUID() + randomUUID();
-  // 新しい端末として、ログインサーバーの画面で passkey を登録してもらう（Keycloak の AIA。D-42）
+  // 新しい端末として、ログインサーバーの画面で passkey を登録してもらう（Keycloak の AIA）
   const first = await viaEntry(authorize("openid apply", verifier, { authorization_details: args.terms ? JSON.stringify(args.terms) : undefined, kc_action: "webauthn-register-passwordless" }), { method: "GET", headers: { ...html, ...login }, clientCert: false });
   cookie = cookiesOf(first);
   const action = first.body.match(/action="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
@@ -199,7 +199,7 @@ async function customerSetup(args: { user?: string; terms?: unknown }) {
   const verifierP = randomUUID() + randomUUID();
   const silent = await viaEntry(authorize("openid passkeys", verifierP, { prompt: "none" }), { method: "GET", headers: { ...html, ...login, cookie }, clientCert: false });
   const p = (JSON.parse((await redeem(silent.headers.location, verifierP)).body) as { access_token: string }).access_token;
-  // 受信箱の番号を、本人が登録する連絡先として、P で登録する（D-26、D-42）
+  // 受信箱の番号を、本人が登録する連絡先として、P で登録する
   const inbox = randomBytes(16).toString("base64url");
   const path = "/contacts/inbox";
   const contact = await call("auth", path, {
@@ -224,7 +224,7 @@ async function customerSetup(args: { user?: string; terms?: unknown }) {
 
 /**
  * 監査の担当の役: 監査の画面（入口の /audit の下）からログインサーバーへ送られ、固定ユーザーでログインし、監査の画面に戻ってから、
- * その受け口を読む（gekko_11 の D-31）。ブラウザと同じ順で、入口を通して進む。
+ * そのエンドポイントを読む。ブラウザと同じ順で、入口を通して進む。
  */
 async function auditor(args: { user?: string; path: string }) {
   const html = { accept: "text/html" };
@@ -249,7 +249,7 @@ async function auditor(args: { user?: string; path: string }) {
   return reply(await audit(`/audit${args.path}`, auditCookie, "application/json"));
 }
 
-/** BFF の役: A を営業 AI エージェントに出す。自分の SVID で mTLS をかけ、htu は内部の名前にする（D-41）。proof は、正しいもの、なし、別の鍵で作ったもの。 */
+/** BFF の役: A を営業 AI エージェントに出す。自分の SVID で mTLS をかけ、htu は内部の名前にする。proof は、正しいもの、なし、別の鍵で作ったもの。 */
 async function callSalesAgent(args: { path: string; body?: unknown; token: string; dpopKey: JWK; proof?: "good" | "none" | "other-key" }) {
   const htu = `${origin("sales-agent")}${args.path}`;
   const headers: Record<string, string> = { ...JSON_HEADERS, authorization: `DPoP ${args.token}` };
@@ -292,7 +292,7 @@ async function exchange(args: { subject: string; actor?: string; audience: strin
   );
 }
 
-/** サービスの受け口を、トークンを付けて呼ぶ。clientCert が偽なら、証明書なしで呼ぶ。 */
+/** サービスのエンドポイントを、トークンを付けて呼ぶ。clientCert が偽なら、証明書なしで呼ぶ。 */
 async function callService(args: { service: string; path?: string; method?: string; token?: string; body?: unknown; clientCert?: boolean }) {
   return reply(
     await call(args.service, args.path ?? "/hop", {

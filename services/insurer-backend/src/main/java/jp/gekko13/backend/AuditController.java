@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 契約の記録と直送の記録を、監査の役と監査サービスにだけ見せる（gekko_11 の D-17、P-7）。トークンは使わず、相手の SPIFFE ID
+ * 契約の記録と直送の記録を、監査の役と監査サービスにだけ見せる。トークンは使わず、相手の SPIFFE ID
  * （auditor、insurer-audit）で限る。相手の SPIFFE ID は、TLS の層が確かめた証明書から読む。
  * 監査サービスは、これを保険会社のシステムの自己申告として、CloudWatch Logs に残った第三者の記録と突き合わせる。
  */

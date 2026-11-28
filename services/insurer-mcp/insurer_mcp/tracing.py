@@ -1,7 +1,7 @@
-"""トレース（D1-a2 の残り、段 T）。OTEL_EXPORTER_OTLP_ENDPOINT がなければ、何もしない（SDK も読まない）。
+"""トレース（D1-a2 の残り、ステップ T）。OTEL_EXPORTER_OTLP_ENDPOINT がなければ、何もしない（SDK も読まない）。
 
-- 受け口: ASGI の要求ごとにスパンを作り、traceparent を引き継ぐ。
-- 呼ぶ側: tls.py の mTLS の呼び出し 1 回ごとにスパンを作り、traceparent を付ける（送り直しは、別のスパンになる）。
+- エンドポイント: ASGI の要求ごとにスパンを作り、traceparent を引き継ぐ。
+- 呼ぶ側: tls.py の mTLS の呼び出し 1 回ごとにスパンを作り、traceparent を付ける（リトライは、別のスパンになる）。
 本文とヘッダーは取らない。URL はパスまでで、クエリは入れない。送信は裏で行い、届かなくても、サービスは止めない。
 """
 

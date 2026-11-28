@@ -30,7 +30,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 顧客に示す案の一式に、保険会社の提示の鍵で署名する（gekko_11 の P-1、E7）。提示の鍵は、トークンの発行の鍵と分ける（4-5）。
+ * 顧客に示す案の一式に、保険会社の提示の鍵で署名する（E7）。提示の鍵は、トークンの発行の鍵と分ける（4-5）。
  * typ を offer+jwt にして、トークン（at+jwt）と取り違えられないようにする。
  */
 @Component
@@ -44,8 +44,8 @@ class OfferSigner {
 
 	/**
 	 * 提示の鍵。OFFER_SIGNING_KEY（P-256 の秘密鍵と公開鍵の PEM。sharedKey）があれば、それを使う。複数のタスクが同じ鍵で署名し、確かめる
-	 * （段 D の D1-a3。aws/deploy.sh が作って SSM に置き、ECS が渡す。判断 37、53）。鍵の ID は公開鍵のサムプリント（RFC 7638）にする。
-	 * なければ（試験）、起動ごとにメモリ上に作る。
+	 * （フェーズ D の D1-a3。aws/deploy.sh が作って SSM に置き、ECS が渡す。判断 37、53）。鍵の ID は公開鍵のサムプリント（RFC 7638）にする。
+	 * なければ（テスト）、起動ごとにメモリ上に作る。
 	 */
 	OfferSigner(@Value("${OFFER_SIGNING_KEY:}") String pem) throws Exception {
 		this.key = pem.isBlank() ? new ECKeyGenerator(Curve.P_256).keyIDFromThumbprint(true).generate() : sharedKey(pem);

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 段 D の D1-a3: インスタンスが 0 の状態から、CloudFront を通して主の流れが使えるまでの時間を測る。定義は docs/log.md の 2026-11-23 の決定。
+# フェーズ D の D1-a3: インスタンスが 0 の状態から、CloudFront を通してメインフローが使えるまでの時間を測る。定義は docs/log.md の 2026-11-23 の決定。
 #   始点: aws/scale.sh up を呼ぶ直前（Running を true にする。スタックの更新が始まるまでの数秒も含む）。
 #   終点: 次の 3 つがそろった時刻。CloudFront を通して Keycloak の discovery が、ディストリビューションのドメイン名を issuer にして返る。
-#         auth のログに「Started InsurerAuthApplication」が出る。CloudFront を通して、主の流れ（scripts/ui-flow.ts）が最後まで通る（通った回が終わった時刻）。
+#         auth のログに「Started InsurerAuthApplication」が出る。CloudFront を通して、メインフロー（scripts/ui-flow.ts）が最後まで通る（通った回が終わった時刻）。
 #   内訳: インスタンスが ASG に加わった時刻。終点の時点で、全部のサービスが 2 つの AZ に分かれていたか（待たない。終点には入れない）。
-# 主の流れは、手元の Docker の Playwright（BROWSER_WS、既定 ws://127.0.0.1:3334/）で回す。固定の利用者のパスワードは SSM から読み、表示しない。
+# メインフローは、手元の Docker の Playwright（BROWSER_WS、既定 ws://127.0.0.1:3334/）で回す。固定の利用者のパスワードは SSM から読み、表示しない。
 # 結果は local/run/d1a3/ に書く（local/down.sh で消えるので、残すものは先に写す）。
 # 使い方: aws/d1a3-measure.sh。前提: インスタンスが 0（aws/scale.sh down のあと）。終わってもインスタンスは動いたまま。
 set -euo pipefail
@@ -77,7 +77,7 @@ while :; do
     mark "CloudFront を通して Keycloak が応えた"
   fi
   [ -n "$AUTH_STARTED" ] || { AUTH_STARTED=$(log_time auth/app "Started InsurerAuthApplication"); [ -z "$AUTH_STARTED" ] || echo "  +$AUTH_STARTED 秒: auth が起動した（ログの時刻）"; }
-  # 主の流れは、Keycloak と auth が応えてから回す。通らなければ、次の周でもう一度回す
+  # メインフローは、Keycloak と auth が応えてから回す。通らなければ、次の周でもう一度回す
   if [ -n "${AT[CloudFront を通して Keycloak が応えた]:-}" ] && [ -n "$AUTH_STARTED" ] && [ -z "${AT[主の流れが通った]:-}" ]; then
     FLOWS=$((FLOWS + 1))
     FLOW_START=$(( $(now) - T0 ))
@@ -99,7 +99,7 @@ END=$KC
 [ "$FLOW" -gt "$END" ] && END=$FLOW
 SPREAD=$(all_spread && echo はい || echo いいえ)
 # 内訳（ログの時刻）。終点には入れない
-# 取り込みの内訳（段 S）。サービスごとに、最初のタスクの作成、取り込みの始まりと終わり、起動を、始点からの秒で出す。インスタンスの登録の時刻も出す
+# 取り込みの内訳（ステップ S）。サービスごとに、最初のタスクの作成、取り込みの始まりと終わり、起動を、始点からの秒で出す。インスタンスの登録の時刻も出す
 TASK_TIMES=$({ for s in $SERVICES; do
   aws ecs list-tasks --region "$REGION" --cluster "$CLUSTER" --service-name "$s" --desired-status RUNNING --query 'taskArns' --output text |
     xargs -r -n 100 aws ecs describe-tasks --region "$REGION" --cluster "$CLUSTER" --output json --tasks |

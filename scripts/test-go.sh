@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 監査サービス（Go）の gofmt、vet、試験を、Docker の Go で回す（ホストに Go を入れない）。npm test が回す。
+# 監査サービス（Go）の gofmt、vet、テストを、Docker の Go で回す（ホストに Go を入れない）。npm test が回す。
 set -euo pipefail
 cd "$(dirname "$0")/../services/insurer-audit"
 docker volume create gekko13-go >/dev/null

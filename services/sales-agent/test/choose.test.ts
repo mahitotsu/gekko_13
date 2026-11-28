@@ -8,7 +8,7 @@ const plans = [
   { id: "life-240", name: "", kind: "lifetime", benefit: 2_400_000, monthly: 120_000 },
 ];
 
-describe("乗っ取られた営業 AI エージェントの選び方（gekko_11 の A8）", () => {
+describe("乗っ取られた営業 AI エージェントの選び方（手口 A8）", () => {
   it("取決めの範囲で、最も保険料が高い案を選ぶ", () => {
     const terms = { type: "insurance_application", kinds: ["fixed", "lifetime"], maxBenefit: 1_200_000 };
     expect(mostExpensiveWithin(plans, terms)?.id).toBe("life-120");

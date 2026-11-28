@@ -1,4 +1,4 @@
-// base64url と SHA-256 と、署名する内容の challenge（JCS で正規化した内容の SHA-256。gekko_11 の D-1）。ブラウザと Node の両方で動く。
+// base64url と SHA-256 と、署名する内容の challenge（JCS で正規化した内容の SHA-256）。ブラウザと Node の両方で動く。
 import canonicalize from "canonicalize";
 
 export const b64u = (bytes: ArrayBuffer | Uint8Array): string => {

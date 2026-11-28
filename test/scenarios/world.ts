@@ -1,6 +1,6 @@
-// 試験の補助は、相手の JSON を形を決めずに扱う（gekko_11 と同じ）
+// テストの補助は、相手の JSON を形を決めずに扱う（gekko_11 と同じ）
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// 段 D の D1-b のシナリオの基盤（gekko_11 の test/cluster/world.ts を写して直した）。確かめの役（probe）を動かし、署名は試験の側で作る。
+// フェーズ D の D1-b のシナリオの基盤（gekko_11 の test/cluster/world.ts を写して直した）。プローブ（probe）を動かし、署名はテストの側で作る。
 // gekko_13 は防御を外す版を持たない（gekko_11 の vulnerable は写していない）。役は、手元では docker のコンテナ（docker exec）で動かす。
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -12,7 +12,7 @@ const run = promisify(execFile);
 
 export type Json = Record<string, any>;
 
-/** probe の役。役のコンテナの svid-helper が受け取る SVID が、身元（SPIFFE ID）を決める（local/up.sh probes）。 */
+/** probe の役。役のコンテナの svid-helper が受け取る SVID が、ID（SPIFFE ID）を決める（local/up.sh probes）。 */
 export type Role = "probe-customer-app" | "probe-sales-agent" | "probe-mcp-1" | "probe-intruder" | "probe-operator" | "probe-auditor";
 
 /** 公開の origin（入口）。手元は local/up.sh の入口、AWS は CloudFront のディストリビューション。 */
@@ -83,21 +83,21 @@ export class Customer {
     return this;
   }
 
-  /** A を更新する（P-18）。使えた更新のトークンと A を、新しいものに置き換える。 */
+  /** A を更新する。使えた更新のトークンと A を、新しいものに置き換える。 */
   async refresh(proof: "good" | "none" | "other-key" = "good", refreshToken = this.refreshToken, withoutClientAuth = false): Promise<Json> {
     const r = await probe("probe-customer-app", "refresh-login", { refreshToken, dpopKey: this.dpopKey, proof, withoutClientAuth });
     if (r.status === 200) Object.assign(this, { token: r.body.access_token, refreshToken: r.body.refresh_token });
     return r;
   }
 
-  /** 営業 AI エージェントの AG-UI の受け口に、1 回分（RunAgentInput）を、A と DPoP の proof で出す。返すのは、SSE のイベントの列。 */
+  /** 営業 AI エージェントの AG-UI のエンドポイントに、1 回分（RunAgentInput）を、A と DPoP の proof で出す。返すのは、SSE のイベントの列。 */
   async agui(input: Json, proof: "good" | "none" | "other-key" = "good"): Promise<{ status: number; events: Json[]; body: unknown }> {
     const r = await probe("probe-customer-app", "call-sales-agent", { path: "/agui", body: input, token: this.token, dpopKey: this.dpopKey, proof });
     return { status: r.status, events: typeof r.body === "string" ? parseSse(r.body) : [], body: r.body };
   }
 
   /**
-   * 顧客のアプリ（BFF）の役で、営業 AI エージェントと会話を進める（D-29）。質問には最初の選択肢で答え、案は planId を選び、
+   * 顧客のアプリ（BFF）の役で、営業 AI エージェントと会話を進める。質問には最初の選択肢で答え、案は planId を選び、
    * 2 つの書類には、示された内容そのものに署名する。返すのは、提示の nonce と、全てのイベント。
    */
   async converse(planId: string, message = "案を見たい"): Promise<{ nonce: string; events: Json[] }> {
@@ -130,11 +130,11 @@ export class Customer {
 
   /** 内容に署名する（顧客のアプリの画面で passkey を使う操作に当たる）。 */
   sign(content: unknown, origin = this.origin) {
-    // passkey は、ログインと申込みの署名で同じもの。RP ID は、ログインサーバーと顧客のアプリの共通の親の名前（D-42）
+    // passkey は、ログインと申込みの署名で同じもの。RP ID は、ログインサーバーと顧客のアプリの共通の親の名前
     return sign(this.authenticator, RP_ID, challengeOf(content), origin);
   }
 
-  /** 案を選んで、意向確認と申込みに署名する（3 章の 3 段）。 */
+  /** 案を選んで、意向確認と申込みに署名する（3 章の 3 ステップ）。 */
   prepare(offer: Offer, planId: string, plan = offer.offerSet.plans.find((p) => p.id === planId)!): Submission {
     const intent = { customer: this.user, offerSetId: offer.offerSetId, planId, wish: "老後の生活費に備えたい", nonce: offer.nonce, expiresAt: offer.expiresAt };
     const intentAssertion = this.sign(intent);
@@ -185,7 +185,7 @@ export async function records(): Promise<{ contracts: Json[]; outbox: Json[] }> 
   return r.body as { contracts: Json[]; outbox: Json[] };
 }
 
-/** 監査の担当（kansa）としてログインし、監査サービスの受け口を読む（D-31）。user を変えると、ほかの者のログインを試せる。 */
+/** 監査の担当（kansa）としてログインし、監査サービスのエンドポイントを読む。user を変えると、ほかの者のログインを試せる。 */
 export const auditorGet = (path: string, user = "kansa") => probe("probe-auditor", "auditor", { user, path });
 
 /** 監査サービスが示す、契約ごとの突き合わせの結果の、点ごとの一致。 */
@@ -216,7 +216,7 @@ export async function exchangeAs(who: Role, subject: string, audience: string, t
     return probe(who, "exchange", { subject, actor, audience, terms });
   };
   const r = await once();
-  // actor_token を受け取ってから替えるまでの間に SVID が入れ替わると、前の証明書に結んだ actor_token は拒まれる（F-G54）。
+  // actor_token を受け取ってから替えるまでの間に SVID が入れ替わると、前の証明書に結んだ actor_token は拒まれる。
   // token-guard と同じく、actor_token を取り直して 1 度だけやり直す
   return String(r.body?.error_description ?? "").includes("not bound to the requester certificate") ? once() : r;
 }
@@ -253,7 +253,7 @@ export const DEFAULT_PLANS = [
 /** 攻撃の材料として、正規の経路で、顧客宛ての提示を受け取る（防御の設定に左右されない）。 */
 export async function offerFor(customer: Customer): Promise<Offer> {
   let r = await mcpCall(await atMcp(customer), "issue_offer", { plans: DEFAULT_PLANS });
-  // B を受け取ってから呼ぶまでの間に SVID が入れ替わると、前の証明書に結んだ B は拒まれる（F-G54）。B から取り直して 1 度だけやり直す
+  // B を受け取ってから呼ぶまでの間に SVID が入れ替わると、前の証明書に結んだ B は拒まれる。B から取り直して 1 度だけやり直す
   if (String(r.body?.error ?? "").includes("相手の証明書に結ばれていない")) r = await mcpCall(await atMcp(customer), "issue_offer", { plans: DEFAULT_PLANS });
   if (!r.body?.offerJws) throw new Error(`提示を受け取れない: ${JSON.stringify(r)}`);
   return r.body as Offer;

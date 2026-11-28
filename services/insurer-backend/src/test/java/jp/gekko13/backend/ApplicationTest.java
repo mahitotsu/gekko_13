@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * 保険会社のシステムの内容の確かめ（gekko_11 の G9、G11〜G18）。トークンは token-guard が確かめた後の形（x-auth-claims）で渡す。
+ * 保険会社のシステムの内容の確かめ（防御 G9、G11〜G18）。トークンは token-guard が確かめた後の形（x-auth-claims）で渡す。
  * 署名は、テスト用の認証器で作り、本物の検証に通す。
  */
 @SpringBootTest(properties = { "gekko.rp-id=customer-app.test", "gekko.origins=https://customer-app.test" })
@@ -140,7 +140,7 @@ class ApplicationTest {
 
 	@Test
 	void signatureMadeOnAnotherScreenIsRefusedEvenWithTheSamePasskey() throws Exception {
-		// 同じ passkey で、ログインの画面（別の origin）で作った署名。鍵も内容も正しいが、申込みの署名にはならない（gekko_11 の D-42）
+		// 同じ passkey で、ログインの画面（別の origin）で作った署名。鍵も内容も正しいが、申込みの署名にはならない
 		this.alice = this.alice.on("https://login.customer-app.test");
 		MvcResult result = submit(claims("alice", true), prepare("alice", "fixed-60", Map.of()));
 		assertThat(result.getResponse().getStatus()).isEqualTo(403);
@@ -209,7 +209,7 @@ class ApplicationTest {
 		Map<String, Object> body = prepare("alice", "fixed-60", Map.of());
 		assertThat(submit(claims("alice", true), body).getResponse().getStatus()).isEqualTo(200);
 		Map<String, Object> other = prepare("alice", "fixed-120", Map.of());
-		// 使用済みの nonce に、別の案の申込みを載せ替える（署名は合わないが、nonce の段より前で断られないよう、署名の照合を外す）
+		// 使用済みの nonce に、別の案の申込みを載せ替える（署名は合わないが、nonce の確かめより前で断られないよう、署名の照合を外す）
 		TestBackendConfig.OFF.put(Defenses.PASSKEY_SEAL, "off");
 		TestBackendConfig.OFF.put(Defenses.SEAL_CHAIN, "off");
 		TestBackendConfig.OFF.put(Defenses.OFFER_SIGNATURE, "off");
@@ -277,7 +277,7 @@ class ApplicationTest {
 			.andReturn()
 			.getResponse()
 			.getStatus()).isEqualTo(200);
-		// 監査サービスも読む（gekko_11 の D-17）。ほかのサービスは読めない
+		// 監査サービスも読む。ほかのサービスは読めない
 		assertThat(this.mvc
 			.perform(get("/audit/records").with(peer("spiffe://gekko13.internal/svc/insurer-audit")))
 			.andReturn()
@@ -352,7 +352,7 @@ class ApplicationTest {
 		return prepare(customer, plan, extras);
 	}
 
-	/** 顧客の手順: 提示を受け取り、意向確認に署名し、その署名の値を含めた申込みに署名する（3 章の 2〜3 段）。 */
+	/** 顧客の手順: 提示を受け取り、意向確認に署名し、その署名の値を含めた申込みに署名する（3 章の 2〜3 ステップ）。 */
 	@SuppressWarnings("unchecked")
 	private Map<String, Object> prepare(String customer, Map<String, Object> plan, Map<String, Object> extras)
 			throws Exception {

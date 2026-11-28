@@ -1,5 +1,5 @@
-// 画面のビルド。インラインのスクリプトとスタイルを作らないので、画面の CSP（gekko_11 の G32）を 'self' だけで組める。
-// 見た目は Tailwind CSS で、使ったクラスから静的な CSS ファイルを作る（gekko_11 の D-48）。
+// 画面のビルド。インラインのスクリプトとスタイルを作らないので、画面の CSP（防御 G32）を 'self' だけで組める。
+// 見た目は Tailwind CSS で、使ったクラスから静的な CSS ファイルを作る。
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";

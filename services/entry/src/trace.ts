@@ -1,6 +1,6 @@
-// 入口のトレース（段 T）。依存のパッケージは使わず、OTLP の JSON を、インスタンスの collector へ HTTP で送る。
-// Web Functions には X-Ray の設定がなく、VPC の外へも出ないので、送り先と同じく、名前空間の SRV で collector を見つけて送る。
-// - 入口はトレースの始まりにする。閲覧者が送った traceparent と tracestate は捨て、自分の値を送り先に渡す（偽れないようにする）。
+// 入口のトレース（ステップ T）。依存のパッケージは使わず、OTLP の JSON を、インスタンスの collector へ HTTP で送る。
+// Web Functions には X-Ray の設定がなく、VPC の外へも出ないので、転送先と同じく、名前空間の SRV で collector を見つけて送る。
+// - 入口はトレースの始まりにする。閲覧者が送った traceparent と tracestate は捨て、自分の値を転送先に渡す（偽れないようにする）。
 // - 本文、ヘッダー、クエリは取らない。パスと状態だけにする。
 // - 送るのは応答のあとの裏で、失敗しても捨てる。リクエストの処理は止めない。実行環境が止まっている間は、次に動くまで届かないことがある。
 import { randomBytes } from "node:crypto";

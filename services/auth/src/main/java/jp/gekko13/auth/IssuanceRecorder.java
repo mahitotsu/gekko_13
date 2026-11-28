@@ -16,7 +16,7 @@ import org.springframework.security.oauth2.server.authorization.authentication.O
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationToken;
 
 /**
- * 交換でトークンを出すたびに、監査のための記録を 1 行の JSON で書く（gekko_11 の D-17、D-30）。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
+ * 交換でトークンを出すたびに、監査のための記録を 1 行の JSON で書く。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
  * 出したトークンの jti と、交換の元のトークンの jti で、A → B → C をたどれる。A の発行は、ログインサーバーが issue として書く。
  * トークンそのものは書かない。
  */

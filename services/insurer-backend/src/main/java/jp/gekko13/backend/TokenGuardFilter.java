@@ -38,11 +38,11 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 受け口の確かめ（段 D の D1-a2-2）。gekko_11 では、Envoy と token-guard が確かめ、主張をヘッダー（x-auth-claims）で渡した。
+ * エンドポイントの確かめ（フェーズ D の D1-a2-2）。gekko_11 では、Envoy と token-guard が確かめ、主張をヘッダー（x-auth-claims）で渡した。
  * gekko_13 では、このフィルターが、相手の証明書（Tomcat が SPIRE のバンドルで確かめたもの）と C を確かめ、取り次いだ窓口の登録が
- * 有効かを認可サーバーに問い合わせ（gekko_11 の G10）、確かめた主張を同じ形のヘッダーで controller に渡す。
- * 外から来た同じ名前のヘッダーは、どの受け口でも捨てる。トークンを使わない受け口（提示の公開鍵、監査の記録）は、ヘッダーを付けずに通す。
- * 試験（test のプロファイル）では使わない。controller の試験は、確かめた後のヘッダーを直接渡す。
+ * 有効かを認可サーバーに問い合わせ（防御 G10）、確かめた主張を同じ形のヘッダーで controller に渡す。
+ * 外から来た同じ名前のヘッダーは、どのエンドポイントでも捨てる。トークンを使わないエンドポイント（提示の公開鍵、監査の記録）は、ヘッダーを付けずに通す。
+ * テスト（test のプロファイル）では使わない。controller のテストは、確かめた後のヘッダーを直接渡す。
  */
 @Component
 @Profile("!test")
@@ -112,8 +112,8 @@ class TokenGuardFilter extends OncePerRequestFilter {
 	}
 
 	/**
-	 * 起動したらすぐ、認可サーバーの公開鍵を取る。取れるまで、間を延ばして取り直す。受け始めるのは待たない（段 D の D1-a3）。
-	 * 鍵を持たないまま要求を受けると、その要求の中で取りに行き、送り先が止まった直後には待たされる（2026-11-24 の AWS）。
+	 * 起動したらすぐ、認可サーバーの公開鍵を取る。取れるまで、間を延ばして取り直す。受け始めるのは待たない（フェーズ D の D1-a3）。
+	 * 鍵を持たないまま要求を受けると、その要求の中で取りに行き、転送先が止まった直後には待たされる（2026-11-24 の AWS）。
 	 */
 	@EventListener(ApplicationReadyEvent.class)
 	void warmKeys() {
@@ -139,7 +139,7 @@ class TokenGuardFilter extends OncePerRequestFilter {
 		});
 	}
 
-	/** 取り次いだ窓口とトークンを受け取ったクライアントの登録が、外れていないか（gekko_11 の G10）。 */
+	/** 取り次いだ窓口とトークンを受け取ったクライアントの登録が、外れていないか（防御 G10）。 */
 	private boolean active(String token) {
 		LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
 		form.add("token", token);

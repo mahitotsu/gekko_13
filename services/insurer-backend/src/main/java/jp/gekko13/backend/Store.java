@@ -13,16 +13,16 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 保険会社のシステムの記憶。2 つのタスクが同じものを読むよう、共有のデータベース（AWS では Aurora）に置く（段 D の D1-a3。判断 53）。
+ * 保険会社のシステムの記憶。2 つのタスクが同じものを読むよう、共有のデータベース（AWS では Aurora）に置く（フェーズ D の D1-a3。判断 53）。
  * 表は schema.sql にある。中身の入れ子の値（契約、申込み、意向確認、通知）は JSON の文字列で置く。
  */
 @Component
 class Store {
 
-	/** 保険会社の顧客（本人確認を済ませて登録した者）。直送の宛先は、顧客が登録した受信箱で、認可サーバーが持つ（gekko_11 の D-26）。 */
+	/** 保険会社の顧客（本人確認を済ませて登録した者）。直送の宛先は、顧客が登録した受信箱で、認可サーバーが持つ。 */
 	static final java.util.Set<String> CUSTOMERS = java.util.Set.of("alice", "bob", "mallory", "hanako");
 
-	/** 契約の記録。揉めたときの証拠として、署名済みの申込みと、取り次いだ窓口を残す（gekko_11 の D-9）。 */
+	/** 契約の記録。揉めたときの証拠として、署名済みの申込みと、取り次いだ窓口を残す。 */
 	record ContractRecord(Map<String, Object> contract, List<String> by, long at, Object application, Object intent,
 			String tokenJti) {
 	}
@@ -30,7 +30,7 @@ class Store {
 	record Delivery(String to, Map<String, Object> notice, boolean delivered) {
 	}
 
-	/** 送り直しを待つ通知。 */
+	/** リトライを待つ通知。 */
 	record Pending(long id, String to, Map<String, Object> notice, int attempts) {
 	}
 
@@ -58,7 +58,7 @@ class Store {
 	}
 
 	/**
-	 * nonce を使用済みにする。本人宛てで、未使用で、期限内のときだけ、1 つの文で使用済みに替え、替えられたら true を返す（gekko_11 の G16）。
+	 * nonce を使用済みにする。本人宛てで、未使用で、期限内のときだけ、1 つの文で使用済みに替え、替えられたら true を返す（防御 G16）。
 	 * 2 つのタスクが同じ nonce を同時に使っても、行のロックで片方だけが替えられる（判断 53）。
 	 */
 	boolean consumeNonce(String nonce, String customer, long now) {
@@ -67,7 +67,7 @@ class Store {
 				nonce, customer, now) == 1;
 	}
 
-	/** 確かめずに使用済みにする（gekko_11 の G16 を外した悪い実装）。 */
+	/** 確かめずに使用済みにする（防御 G16 を外した悪い実装）。 */
 	void markNonceUsed(String nonce) {
 		this.db.update("UPDATE offer_nonce SET used = true WHERE nonce = ?", nonce);
 	}
@@ -79,7 +79,7 @@ class Store {
 				write(record.intent()), record.tokenJti(), String.valueOf(record.contract().get("nonce")));
 	}
 
-	/** その nonce で記録した契約（提出の冪等。段 D の D1-a3）。なければ空。 */
+	/** その nonce で記録した契約（提出の冪等。フェーズ D の D1-a3）。なければ空。 */
 	java.util.Optional<ContractRecord> contractByNonce(String nonce) {
 		return this.db.query(
 				"SELECT contract, act_chain, at_epoch, application, intent, token_jti FROM contract_record WHERE nonce = ? ORDER BY id LIMIT 1",
@@ -98,7 +98,7 @@ class Store {
 						read(rs.getString(4), Object.class), read(rs.getString(5), Object.class), rs.getString(6)));
 	}
 
-	/** 直送の記録を足す。nextAt（UNIX ミリ秒）があれば、その時刻を過ぎてから送り直す。 */
+	/** 直送の記録を足す。nextAt（UNIX ミリ秒）があれば、その時刻を過ぎてからリトライする。 */
 	void addDelivery(String to, Map<String, Object> notice, boolean delivered, int attempts, Long nextAt, String error) {
 		this.db.update(
 				"INSERT INTO delivery (recipient, notice, delivered, attempts, next_at, last_error) VALUES (?, ?, ?, ?, ?, ?)",
@@ -106,7 +106,7 @@ class Store {
 	}
 
 	/**
-	 * 送り直しの時期が来た通知を、limit 件まで借りる。借りた行は、leaseMs の間、ほかのタスクに渡らない（次に試す時刻を先へ延ばす）。
+	 * リトライの時期が来た通知を、limit 件まで借りる。借りた行は、leaseMs の間、ほかのタスクに渡らない（次に試す時刻を先へ延ばす）。
 	 * 2 つのタスクが同時に借りても、同じ行を取らない（FOR UPDATE SKIP LOCKED）。送るのはトランザクションの外で行う。
 	 */
 	List<Pending> claimDue(long now, int limit, long leaseMs) {
@@ -123,7 +123,7 @@ class Store {
 		});
 	}
 
-	/** 送り直した結果を書く。nextAt が null なら、もう送り直さない。 */
+	/** リトライした結果を書く。nextAt が null なら、もうリトライしない。 */
 	void markAttempt(long id, boolean delivered, int attempts, Long nextAt, String error) {
 		this.db.update("UPDATE delivery SET delivered = ?, attempts = ?, next_at = ?, last_error = ? WHERE id = ?", delivered,
 				attempts, nextAt, error, id);

@@ -1,4 +1,4 @@
-// カードの積み重ね（gekko_11 の D-34）。今のカードだけを開く。署名された内容と AI の言葉は、別の枠で出す（gekko_11 の D-5、D-27）。
+// カードの積み重ね。今のカードだけを開く。署名された内容と AI の言葉は、別の枠で出す。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -39,7 +39,7 @@ export function RowsTable({ rows, prefix }: { rows: Row[]; prefix: string }) {
 
 /**
  * 自由入力。許したカードにだけ置き、送ると入力欄を消す。空のときは送らない。
- * 入力した文は、会話の記録に残るので、そのことを添える（gekko_11 の D-32）。
+ * 入力した文は、会話の記録に残るので、そのことを添える。
  */
 function FreeInput(props: { prefix: string; label: string; placeholder: string; live: boolean; onSend: (text: string) => void }) {
   const [text, setText] = useState("");
@@ -204,7 +204,7 @@ function Offers({ card, live, controller }: CardProps) {
               >
                 この案を選ぶ
               </Button>
-              {/* 推奨の理由は AI の言葉なので、保険会社の内容と見分けられる枠で出す（gekko_11 の P-17） */}
+              {/* 推奨の理由は AI の言葉なので、保険会社の内容と見分けられる枠で出す */}
               {data.reasons?.[p.id] && (
                 <div className="sm:col-span-2">
                   <AgentNote text={data.reasons[p.id]!} />
@@ -214,7 +214,7 @@ function Offers({ card, live, controller }: CardProps) {
           ))}
         </ul>
       </div>
-      {/* 条件を変えたいときは、営業 AI エージェントが組み立て直し、新しい提示を示す（gekko_11 の P-17） */}
+      {/* 条件を変えたいときは、営業 AI エージェントが組み立て直し、新しい提示を示す */}
       {chosen === undefined && (
         <FreeInput
           prefix="offers-other"
@@ -237,13 +237,13 @@ const GUIDE = {
   application: ["申込書", "署名 2/2", "営業 AI エージェントから届いた申込書です。内容を確かめて、署名し、営業 AI エージェントに提出を任せます。"],
 } as const;
 
-/** 書類を示し、署名してもらう。画面は、署名する内容そのものから描く（gekko_11 の G23）。署名すると、案内文を「署名済み」に置き換えて残す。 */
+/** 書類を示し、署名してもらう。画面は、署名する内容そのものから描く（防御 G23）。署名すると、案内文を「署名済み」に置き換えて残す。 */
 function Document({ card, live, controller, state, enabled }: CardProps) {
   const data = card.data as Extract<CardData, { kind: "intent" | "application" }>;
   const step = data.kind;
   const [title, count, guide] = GUIDE[step];
   const [outcome, setOutcome] = useState<"signed" | "declined">();
-  // 悪い実装（gekko_11 の G23 を外す）が出す文は、カードを出した時点の説明文に固定する
+  // 悪い実装（防御 G23 を外す）が出す文は、カードを出した時点の説明文に固定する
   const [summary] = useState(state.lastText);
   const id = (name: string) => (live ? name : undefined);
   const rows = step === "intent" ? intentRowsOf(data.doc as Intent, state.offer?.offerSet.plans ?? []) : applicationRowsOf(data.doc as Application);

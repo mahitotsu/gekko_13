@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# 事務サービス（Python、FastMCP）のイメージ（段 D の D1-a2-2）。
-# 依存は、ビルドする側の CPU（BUILDPLATFORM）の段で、動かす側の CPU の wheel だけを取り込む（--only-binary）。arm64 のイメージも、
+# 事務サービス（Python、FastMCP）のイメージ（フェーズ D の D1-a2-2）。
+# 依存は、ビルドする側の CPU（BUILDPLATFORM）のステージで、動かす側の CPU の wheel だけをプルする（--only-binary）。arm64 のイメージも、
 # エミュレーションなしで作れる。pip のキャッシュは BuildKit に置く。依存の層とコードの層を分ける。
 FROM --platform=$BUILDPLATFORM python:3.12-slim AS deps
 ARG TARGETARCH

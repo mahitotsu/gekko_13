@@ -154,7 +154,7 @@ export interface CallResult {
 
 /**
  * 相手の SPIFFE ID を確かめて、そのときの SVID で mTLS をかけて呼ぶ。
- * 接続はリクエストごとにつなぎ直す（agent: false）。使い回すと、入れ替わる前の証明書で示し続ける（gekko_11 の F-G54）。
+ * 接続はリクエストごとに接続し直す（agent: false）。使い回すと、入れ替わる前の証明書で示し続ける。
  */
 export function mtlsCall(
   svid: Pick<Svid, "cert" | "key" | "bundle">,
@@ -194,7 +194,7 @@ export function mtlsCall(
   });
 }
 
-/** 応答が届く前に、つなぎが切れたときの誤り。送り直してよい（段 D の D1-a3）。 */
+/** 応答が届く前に、接続が切れたときの誤り。リトライしてよい（フェーズ D の D1-a3）。 */
 const RETRYABLE = new Set(["ECONNRESET", "EPIPE", "ECONNREFUSED", "ECONNABORTED", "EHANDSHAKETIMEOUT"]);
 export const isRetryable = (e: unknown) => {
   const err = e as NodeJS.ErrnoException;
@@ -204,13 +204,13 @@ export const isRetryable = (e: unknown) => {
 /**
  * mtlsCall と同じく、相手の SPIFFE ID を確かめて、そのときの SVID で mTLS をかけて呼ぶ。応答の本文は流したまま返す（AG-UI の SSE を中継するため）。
  * fetch の形で返すので、openid-client や jose の customFetch にも渡せる。
- * 応答が届く前につなぎが切れたら、最大 6 回まで、間を 0.3 秒ずつ延ばして送り直す（合わせて約 4.5 秒。段 D の D1-a3）。Service Connect の
- * 外れ値の検出が、止まったタスクを避けるまで続ける（外れ値の検出は、直近 30 秒に 5 回以上失敗したタスクを避ける。ECS の資料。3 回では避けられる前に送り終えた。2026-11-23 の AWS）。止まったタスクへのつなぎを、Service Connect は救いきれなかった
- * （2026-11-23 の AWS）。送り直しは、つなぐたびに Service Connect が送り先を選び直す。POST も送り直すが、受ける側は 2 度届いても困らない
+ * 応答が届く前に接続が切れたら、最大 6 回まで、間を 0.3 秒ずつ延ばしてリトライする（合わせて約 4.5 秒。フェーズ D の D1-a3）。Service Connect の
+ * 外れ値の検出が、止まったタスクを避けるまで続ける（外れ値の検出は、直近 30 秒に 5 回以上失敗したタスクを避ける。ECS の資料。3 回では避けられる前に送り終えた。2026-11-23 の AWS）。止まったタスクへの接続を、Service Connect は救いきれなかった
+ * （2026-11-23 の AWS）。リトライは、つなぐたびに Service Connect が転送先を選び直す。POST もリトライするが、受ける側は 2 度届いても困らない
  * （営業 AI エージェントの回は、同じ答えの 2 度目を 409 で拒む。申込みは nonce が 1 回しか通さない。交換は、トークンがもう 1 つ出るだけ）。
- * 相手の SPIFFE ID が違う、時間切れ、取りやめ、応答が始まったあとの失敗は、送り直さない。
- * TLS の握手が終わる前の失敗（まだ 1 バイトも送っていない）は、回数に依らず、最初から合わせて preTlsBudgetMs（既定 10 秒）まで送り直す
- * （段 S。0 台から起こした直後は、相手が Service Connect の送り先になるまで、つなぎが握手の前に切られ、0.9〜4.5 秒の送り直しが尽きていた。
+ * 相手の SPIFFE ID が違う、時間切れ、取りやめ、応答が始まったあとの失敗は、リトライしない。
+ * TLS のハンドシェイクが終わる前の失敗（まだ 1 バイトも送っていない）は、回数に依らず、最初から合わせて preTlsBudgetMs（既定 10 秒）までリトライする
+ * （ステップ S。0 台から起動した直後は、相手が Service Connect の転送先になるまで、接続がハンドシェイクの前に切られ、0.9〜4.5 秒のリトライが尽きていた。
  * findings 5-36）。2 度届くことはない。
  */
 export function mtlsFetch(source: SvidSource, expectedServerId: string, timeoutMs = 30_000, attempts = 6, handshakeTimeoutMs = 3_000, preTlsBudgetMs = 10_000): typeof fetch {
@@ -221,7 +221,7 @@ export function mtlsFetch(source: SvidSource, expectedServerId: string, timeoutM
     const once = () =>
       new Promise<Response>((resolve, reject) => {
         const svid = source.current;
-        // TLS の握手が終わったか。終わる前の失敗は、まだ何も送っていない
+        // TLS のハンドシェイクが終わったか。終わる前の失敗は、まだ何も送っていない
         let secured = false;
         const req = httpsRequest(
           url,
@@ -248,8 +248,8 @@ export function mtlsFetch(source: SvidSource, expectedServerId: string, timeoutM
             resolve(new Response(status === 204 || status === 304 ? null : (Readable.toWeb(res) as ReadableStream), { status, headers: out }));
           },
         );
-        // 握手の待ち（段 D の D1-a3）。Service Connect は TCP の中継なので、止まったタスクへ向かったつなぎは、TCP はつながっても握手で黙る。
-        // 握手が終わる前なら、まだ何も送っていないので、見切って送り直してよい（つなぎ直すと、Service Connect が送り先を選び直す）
+        // ハンドシェイクのタイムアウト（フェーズ D の D1-a3）。Service Connect は TCP のプロキシなので、止まったタスクへ向かった接続は、TCP はつながってもハンドシェイクで黙る。
+        // ハンドシェイクが終わる前なら、まだ何も送っていないので、見切ってリトライしてよい（接続し直すと、Service Connect が転送先を選び直す）
         req.on("socket", (s) => {
           const timer = setTimeout(
             () => req.destroy(Object.assign(new Error(`握手が ${handshakeTimeoutMs} ms で終わらなかった`), { code: "EHANDSHAKETIMEOUT" })),
@@ -276,7 +276,7 @@ export function mtlsFetch(source: SvidSource, expectedServerId: string, timeoutM
         const wait = Math.min(300 * i, 1_000);
         const retried =
           !init.signal?.aborted && isRetryable(e) && (i < attempts || (beforeTls && Date.now() - started + wait < preTlsBudgetMs));
-        // 送り直しと時間切れを、段と経過の秒つきで残す（どの呼び出しの、どの段で待ったかを、あとで読むため）
+        // リトライと時間切れを、段階と経過の秒つきで残す（どの呼び出しの、どの段階で待ったかを、あとで読むため）
         if (!init.signal?.aborted) {
           const code = (e as NodeJS.ErrnoException).code;
           console.log(JSON.stringify({ at: new Date().toISOString(), ev: "call_retry", url: url.origin + url.pathname, attempt: i, phase: code === "EHANDSHAKETIMEOUT" || beforeTls ? "handshake" : "response", error: code ?? (e as Error).message, retried, ms: Date.now() - t0, totalMs: Date.now() - started }));

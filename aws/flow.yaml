@@ -1,9 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# gekko13 の主の流れのスタック（段 D の D1-a2）。gekko_11 のサービスのうち、apps のスタックにないもの（Keycloak と auth のほか）を置く。
+# gekko13 のメインフローのスタック（フェーズ D の D1-a2）。gekko_11 のサービスのうち、apps のスタックにないもの（Keycloak と auth のほか）を置く。
 # 顧客のアプリ（画面の配信元と BFF。D1-a2-1）、営業 AI エージェント、事務サービス、保険会社のシステム（D1-a2-2）、監査サービス（D1-a2-3）。
-# サービスどうしは、Service Connect の名前（TCP の中継だけ）で呼び、各アプリが SVID の mTLS を終える。呼んでよい相手は、各アプリが SPIFFE ID で決める。
-# どのサービスも 2 タスクで、状態は共有の Aurora に置く（段 D の D1-a3。docs/design-decisions.md の判断 53〜56）。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+# サービスどうしは、Service Connect の名前（TCP のプロキシだけ）で呼び、各アプリが SVID の mTLS を終える。呼んでよい相手は、各アプリが SPIFFE ID で決める。
+# どのサービスも 2 タスクで、状態は共有の Aurora に置く（フェーズ D の D1-a3。docs/knowledge/decisions/53.md〜56）。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/knowledge/README.md）。
 Description: >-
   gekko13 main-flow services on the base runtime (gekko13-ecs): the customer app (web UI and BFF), the sales agent,
   the MCP office service, the insurer backend and the audit service. The entry relay finds the customer app and the audit service
@@ -196,7 +196,7 @@ Resources:
             - { Name: RP_ID, Value: !Ref RpId }
             - { Name: AUTH_ORIGIN, Value: https://auth:8443 }
             - { Name: AGENT_ORIGIN, Value: https://sales-agent:8443 }
-            # セッション、ログインの途中の情報、受信箱は、共有の Aurora に置く（段 D の D1-a3）。セッションは STATE_KEY で暗号化する（判断 54）
+            # セッション、ログインの途中の情報、受信箱は、共有の Aurora に置く（フェーズ D の D1-a3）。セッションは STATE_KEY で暗号化する（判断 54）
             - { Name: DB_URL, Value: !Sub "postgres://${DbHost}:5432/customer_app" }
             - { Name: DB_USER, Value: customer_app }
           Secrets:
@@ -210,7 +210,7 @@ Resources:
             Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: customer-app, mode: non-blocking }
 
   # 1 タスク（冗長化は D1-a3）。auth を Service Connect の名前で呼ぶので、クライアントとして Service Connect を有効にする。
-  # Service Connect の受け口の名前（customer-app-notice）は、SRV の customer-app と別にする（同じ名前を両方で登録するとぶつかるという記録がある）
+  # Service Connect のエンドポイントの名前（customer-app-notice）は、SRV の customer-app と別にする（同じ名前を両方で登録するとぶつかるという記録がある）
   CustomerAppService:
     Type: AWS::ECS::Service
     Properties:
@@ -223,17 +223,17 @@ Resources:
       DesiredCount: !If [Run, 2, 0]
       DeploymentConfiguration: { MinimumHealthyPercent: 50, MaximumPercent: 200 }
       AvailabilityZoneRebalancing: ENABLED
-      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（段 D の D1-a3）
+      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（フェーズ D の D1-a3）
       PlacementStrategies: [{ Type: spread, Field: "attribute:ecs.availability-zone" }, { Type: spread, Field: instanceId }]
       HealthCheckGracePeriodSeconds: 60
       ServiceRegistries: [{ RegistryArn: !GetAtt CustomerAppDiscovery.Arn, ContainerName: app, ContainerPort: 8080 }]
-      # 直送の受け口（9443）は、保険会社のシステムが customer-app-notice:9443 で呼ぶ。SRV の customer-app とは別の名前にする
+      # 直送のエンドポイント（9443）は、保険会社のシステムが customer-app-notice:9443 で呼ぶ。SRV の customer-app とは別の名前にする
       ServiceConnectConfiguration:
         Enabled: true
         Namespace: !Sub "svc.${Prefix}.internal"
         Services: [{ PortName: notice, DiscoveryName: customer-app-notice, ClientAliases: [{ Port: 9443, DnsName: customer-app-notice }] }]
 
-  # 営業 AI エージェント（台本。段 D の D1-a2-2）。受け口は SVID の mTLS（8443）で、顧客のアプリの BFF だけが呼ぶ。
+  # 営業 AI エージェント（スクリプト。フェーズ D の D1-a2-2）。エンドポイントは SVID の mTLS（8443）で、顧客のアプリの BFF だけが呼ぶ。
   # A は、ログインサーバーの公開鍵（CloudFront を通した公開の名前）で確かめ、事務サービスを呼ぶたびに auth で B に替える
   SalesAgentTask:
     Type: AWS::ECS::TaskDefinition
@@ -264,12 +264,12 @@ Resources:
             LogDriver: awslogs
             Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: sales-agent, mode: non-blocking }
         - Name: app
-          # 本物の Claude のときは、Claude Code の本体を入れたイメージにする。1 回ごとに Claude Code のプロセスを起こすので、約 200 MiB 多く取る（findings 5-40）
+          # 本物の Claude のときは、Claude Code の本体を入れたイメージにする。1 回ごとに Claude Code のプロセスを起動するので、約 200 MiB 多く取る（findings 5-40）
           Image: !If [Claude, !Ref SalesAgentImage, !Ref AppImage]
           Essential: true
           MemoryReservation: !If [Claude, 384, 128]
           PortMappings: [{ Name: app, ContainerPort: 8443, Protocol: tcp }]
-          # 受け口は mTLS だけなので、受けられるかだけを見る
+          # エンドポイントは mTLS だけなので、受けられるかだけを見る
           HealthCheck:
             Command: [CMD, nc, -z, 127.0.0.1, "8443"]
             Interval: 5
@@ -287,7 +287,7 @@ Resources:
             - { Name: SVID_DIR, Value: /svid }
             - { Name: TRUST_DOMAIN, Value: gekko13.internal }
             - { Name: LOGIN_ISSUER, Value: !Sub "https://${RpId}/login/realms/insurer" }
-            # 会話は、共有の Aurora に置き、どのタスクでも次の回を続ける（段 D の D1-a3。判断 55）。署名した書類が入るので、暗号化する
+            # 会話は、共有の Aurora に置き、どのタスクでも次の回を続ける（フェーズ D の D1-a3。判断 55）。署名した書類が入るので、暗号化する
             - { Name: DB_URL, Value: !Sub "postgres://${DbHost}:5432/sales_agent" }
             - { Name: DB_USER, Value: sales_agent }
           Secrets:
@@ -301,7 +301,7 @@ Resources:
             LogDriver: awslogs
             Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: sales-agent, mode: non-blocking }
 
-  # 事務サービス（Python。段 D の D1-a2-2）。受け口は SVID の mTLS（9443）で、営業 AI エージェントだけが呼ぶ。B を確かめ、C に替えて保険会社のシステムを呼ぶ
+  # 事務サービス（Python。フェーズ D の D1-a2-2）。エンドポイントは SVID の mTLS（9443）で、営業 AI エージェントだけが呼ぶ。B を確かめ、C に替えて保険会社のシステムを呼ぶ
   InsurerMcpTask:
     Type: AWS::ECS::TaskDefinition
     Metadata:
@@ -356,8 +356,8 @@ Resources:
             LogDriver: awslogs
             Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: insurer-mcp, mode: non-blocking }
 
-  # 保険会社のシステム（Java。段 D の D1-a2-2）。受け口は SVID の mTLS（9443）で、事務サービスが C で呼ぶ。顧客のアプリは提示の公開鍵を取る。
-  # auth（連絡先、passkey、有効性の問い合わせ）と、顧客のアプリの直送の受け口を、相手の SPIFFE ID を確かめる mTLS で呼ぶ
+  # 保険会社のシステム（Java。フェーズ D の D1-a2-2）。エンドポイントは SVID の mTLS（9443）で、事務サービスが C で呼ぶ。顧客のアプリは提示の公開鍵を取る。
+  # auth（連絡先、passkey、有効性の問い合わせ）と、顧客のアプリの直送のエンドポイントを、相手の SPIFFE ID を確かめる mTLS で呼ぶ
   InsurerBackendTask:
     Type: AWS::ECS::TaskDefinition
     Metadata:
@@ -406,14 +406,14 @@ Resources:
             - !If [Tracing, { Name: OTEL_LOGS_EXPORTER, Value: "none" }, !Ref AWS::NoValue]
             - !If [Tracing, { Name: OTEL_BSP_SCHEDULE_DELAY, Value: "2000" }, !Ref AWS::NoValue]
             - !If [Tracing, { Name: JAVA_TOOL_OPTIONS, Value: "-javaagent:/app/otel.jar" }, !Ref AWS::NoValue]
-            # 5 秒ごとの送り直しの処理は、トレースしない（Redeliverer）
+            # 5 秒ごとのリトライの処理は、トレースしない（Redeliverer）
             - !If [Tracing, { Name: OTEL_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED, Value: "false" }, !Ref AWS::NoValue]
             - { Name: SVID_DIR, Value: /svid }
             - { Name: TRUST_DOMAIN, Value: gekko13.internal }
             - { Name: RP_ID, Value: !Ref RpId }
             - { Name: WEBAUTHN_ORIGINS, Value: !Sub "https://${RpId}" }
             - { Name: CUSTOMER_APP_URL, Value: https://customer-app-notice:9443 }
-            # nonce、契約、送り出しは、共有の Aurora に置く（段 D の D1-a3）。Aurora の証明書を確かめる（DB_CA_PEM を、起動のときにファイルに書く）
+            # nonce、契約、送り出しは、共有の Aurora に置く（フェーズ D の D1-a3）。Aurora の証明書を確かめる（DB_CA_PEM を、起動のときにファイルに書く）
             - { Name: DB_URL, Value: !Sub "jdbc:postgresql://${DbHost}:5432/backend?sslmode=verify-full&sslrootcert=/tmp/db-ca.pem" }
             - { Name: DB_USER, Value: backend }
           Secrets:
@@ -439,7 +439,7 @@ Resources:
       DesiredCount: !If [Run, 2, 0]
       DeploymentConfiguration: { MinimumHealthyPercent: 50, MaximumPercent: 200 }
       AvailabilityZoneRebalancing: ENABLED
-      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（段 D の D1-a3）
+      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（フェーズ D の D1-a3）
       PlacementStrategies: [{ Type: spread, Field: "attribute:ecs.availability-zone" }, { Type: spread, Field: instanceId }]
       HealthCheckGracePeriodSeconds: 120
       ServiceConnectConfiguration:
@@ -459,7 +459,7 @@ Resources:
       DesiredCount: !If [Run, 2, 0]
       DeploymentConfiguration: { MinimumHealthyPercent: 50, MaximumPercent: 200 }
       AvailabilityZoneRebalancing: ENABLED
-      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（段 D の D1-a3）
+      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（フェーズ D の D1-a3）
       PlacementStrategies: [{ Type: spread, Field: "attribute:ecs.availability-zone" }, { Type: spread, Field: instanceId }]
       HealthCheckGracePeriodSeconds: 120
       ServiceConnectConfiguration:
@@ -479,7 +479,7 @@ Resources:
       DesiredCount: !If [Run, 2, 0]
       DeploymentConfiguration: { MinimumHealthyPercent: 50, MaximumPercent: 200 }
       AvailabilityZoneRebalancing: ENABLED
-      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（段 D の D1-a3）
+      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（フェーズ D の D1-a3）
       PlacementStrategies: [{ Type: spread, Field: "attribute:ecs.availability-zone" }, { Type: spread, Field: instanceId }]
       HealthCheckGracePeriodSeconds: 120
       ServiceConnectConfiguration:
@@ -487,7 +487,7 @@ Resources:
         Namespace: !Sub "svc.${Prefix}.internal"
         Services: [{ PortName: app, DiscoveryName: insurer-backend, ClientAliases: [{ Port: 9443, DnsName: insurer-backend }] }]
 
-  # 監査サービス（Go。段 D の D1-a2-3）。入口のリバースプロキシが /audit の下を送る（SRV の insurer-audit）。
+  # 監査サービス（Go。フェーズ D の D1-a2-3）。入口のリバースプロキシが /audit の下を送る（SRV の insurer-audit）。
   # 監査の記録は、CloudWatch Logs のロググループを、タスクのロールで読む。書いた者は、ログストリームの名前で決める。
   # 読む権限は、このタスクのロールにだけ与える。ほかのタスクには、タスクのロールを付けない（ログを書くのは、インスタンスの docker）
   InsurerAuditDiscovery:
@@ -587,7 +587,7 @@ Resources:
             - { Name: PUBLIC_ORIGIN, Value: !Sub "https://${RpId}/audit" }
             - { Name: LOG_GROUP, Value: !Ref LogGroupName }
             - { Name: AWS_REGION, Value: !Ref AWS::Region }
-            # 監査の担当のセッションは、共有の Aurora に置く（段 D の D1-a3）
+            # 監査の担当のセッションは、共有の Aurora に置く（フェーズ D の D1-a3）
             - { Name: DB_URL, Value: !Sub "postgres://${DbHost}:5432/audit" }
             - { Name: DB_USER, Value: audit }
           Secrets:
@@ -611,7 +611,7 @@ Resources:
       DesiredCount: !If [Run, 2, 0]
       DeploymentConfiguration: { MinimumHealthyPercent: 50, MaximumPercent: 200 }
       AvailabilityZoneRebalancing: ENABLED
-      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（段 D の D1-a3）
+      # 2 タスクを、AZ に散らし、同じ AZ の中でも別のインスタンスに散らす。1 台を止めても、片方が残るように（フェーズ D の D1-a3）
       PlacementStrategies: [{ Type: spread, Field: "attribute:ecs.availability-zone" }, { Type: spread, Field: instanceId }]
       ServiceRegistries: [{ RegistryArn: !GetAtt InsurerAuditDiscovery.Arn, ContainerName: app, ContainerPort: 8080 }]
       # 保険会社のシステムを Service Connect の名前で呼ぶ（クライアントだけ）

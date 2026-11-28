@@ -1,17 +1,17 @@
-// 段 D の D1-a2 の確かめ: ブラウザの顧客を演じ、主の流れの 2〜7 段を、入口から手口なしで通し、監査の画面で突き合わせを見る。
+// フェーズ D の D1-a2 の確かめ: ブラウザの顧客を演じ、メインフローの 2〜7 ステップを、入口から手口なしで通し、監査の画面で突き合わせを見る。
 // ログイン → パスキーの登録 → 相談と案の提示 → 案を選ぶ → 意向確認書面と申込書に署名 → 提出 → 直送 → 照合 → 監査。
 // 監査の担当（kansa）は、別のブラウザのコンテキストでログインする。顧客は監査の画面を、監査の担当は顧客のアプリを使えない。
-// gekko_11 の test/ui/flow.test.ts の最初の試験と、test/ui/browser.ts の手順を写した（台本の営業 AI エージェント。案は固定）。
+// gekko_11 の test/ui/flow.test.ts の最初のテストと、test/ui/browser.ts の手順を写した（スクリプトの営業 AI エージェント。案は固定）。
 // ブラウザは Docker の Playwright の run-server（BROWSER_WS、既定 ws://127.0.0.1:3334/）。仮想の認証器でパスキーを作る。
 // 使い方: node scripts/ui-flow.ts [origin]。既定の origin は手元の入口。DEMO_PASSWORD と USER_NAME（既定 hanako）を環境変数で渡す。
-// PAUSE_FILE を渡すと、案の提示のあと、そのファイルができるまで待つ（段 D の D1-a3。途中でタスクを止める確かめ）。
+// PAUSE_FILE を渡すと、案の提示のあと、そのファイルができるまで待つ（フェーズ D の D1-a3。途中でタスクを止める確かめ）。
 import { existsSync } from "node:fs";
 import { chromium, type Page } from "playwright-core";
 
 const origin = process.argv[2] ?? "http://gekko13.localhost:18000";
 const user = process.env.USER_NAME ?? "hanako";
 const password = process.env.DEMO_PASSWORD ?? "demo";
-/** 台本が組み立てる案のうち、選ぶもの（gekko_11 の test/ui/browser.ts の PLANS と同じ）。本物の Claude では、示された最初の案を選ぶ（段 C）。 */
+/** スクリプトが組み立てる案のうち、選ぶもの（gekko_11 の test/ui/browser.ts の PLANS と同じ）。本物の Claude では、示された最初の案を選ぶ（フェーズ C）。 */
 let CHOSEN = { id: "fixed-60", name: "確定年金 10年・年額60万円" };
 let OTHERS = ["確定年金 10年・年額120万円", "終身年金・年額120万円"];
 /** 本物の Claude は、質問の数と順が回ごとに違う。書類か案か誤りが出るまで、質問には最初の選択肢で答える。 */
@@ -49,7 +49,7 @@ await cdp.send("WebAuthn.addVirtualAuthenticator", {
 });
 
 try {
-  // 1. ログインし、この端末のパスキーを作る（ログインと申込みの署名で同じパスキー。gekko_11 の D-42）
+  // 1. ログインし、この端末のパスキーを作る（ログインと申込みの署名で同じパスキー）
   await page.goto(origin);
   await page.getByTestId("login").click();
   await page.locator("#username").fill(user);
@@ -82,7 +82,7 @@ try {
   expect("2 案の提示（保険会社の署名を画面が確かめた）", !error && !warning && plans > 0, { plans, error, warning });
   const nonce = (await page.getByTestId("offers").getAttribute("data-nonce")) ?? "";
 
-  // 流れの途中でタスクを止める確かめ（段 D の D1-a3）。PAUSE_FILE を渡すと、案の提示のあと、そのファイルができるまで待つ。
+  // 流れの途中でタスクを止める確かめ（フェーズ D の D1-a3）。PAUSE_FILE を渡すと、案の提示のあと、そのファイルができるまで待つ。
   // 待っている間に、会話を受けたタスクを止め、続きが、ログインし直さずに、もう片方のタスクで通るかを見る
   const pauseFile = process.env.PAUSE_FILE;
   if (pauseFile) {
@@ -91,7 +91,7 @@ try {
     log("続ける");
   }
 
-  // 3. 案を選び、意向確認書面と申込書を読んで、どちらも選んだ案なら署名する。台本の案がなければ（本物の Claude）、最初の案を選ぶ
+  // 3. 案を選び、意向確認書面と申込書を読んで、どちらも選んだ案なら署名する。スクリプトの案がなければ（本物の Claude）、最初の案を選ぶ
   if (!(await page.getByTestId(`choose-${CHOSEN.id}`).isVisible())) {
     const cards = page.locator("[data-testid^=plan-]:visible");
     const ids = await cards.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.slice("plan-".length)));
@@ -118,7 +118,7 @@ try {
   expect("4-6 提出が受け付けられた", !afterSubmit, { error: afterSubmit });
 
   // 7. 照合。会話の最後と、受信箱と契約の画面の両方で、今回の申込みが「一致」になる。
-  // 直送は、届かなければ保険会社のシステムが送り直すので、「一致」になるまで、最長 30 秒、照合し直す（段 D の D1-a3。plan.md の 4-3）
+  // 直送は、届かなければ保険会社のシステムがリトライするので、「一致」になるまで、最長 30 秒、照合し直す（フェーズ D の D1-a3。plan.md の 4-3）
   const untilMatch = async (open: () => Promise<void>, testId: string) => {
     const started = Date.now();
     let status: string | null = null;
@@ -136,13 +136,13 @@ try {
   expect("7a 照合（会話の最後）", a7.status === "match", { nonce, ...a7 });
   const b7 = await untilMatch(() => page.getByTestId("tab-inbox").click(), `inbox-${nonce}`);
   expect("7b 照合（受信箱と契約）", b7.status === "match", b7);
-  // 回が途中で切れて画面が送り直しても、営業 AI エージェントの文とカードが 2 重に出ていない（AG-UI の回の冪等。段 D の D1-a3）
+  // 回が途中で切れて画面がリトライしても、営業 AI エージェントの文とカードが 2 重に出ていない（AG-UI の回の冪等。フェーズ D の D1-a3）
   const cards = await page.locator("details[data-tool]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-tool")}:${e.textContent ?? ""}`));
   const notes = await page.locator(".agent").evaluateAll((els) => els.map((e) => e.textContent ?? ""));
   const dup = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i).map((x) => x.slice(0, 60));
   expect("7c 会話の文とカードが 2 重に出ていない", dup(cards).length === 0 && dup(notes).length === 0, { cards: cards.length, notes: notes.length, dupCards: dup(cards), dupNotes: dup(notes) });
 
-  // 8. 監査（段 D の D1-a2-3）。顧客は、ログインサーバーにログインしていても、監査の画面を見られない。
+  // 8. 監査（フェーズ D の D1-a2-3）。顧客は、ログインサーバーにログインしていても、監査の画面を見られない。
   // ログインサーバーが、監査のクライアントの認証の流れで、役割 AUDITOR のない利用者を止める（監査サービスも重ねて確かめる）
   await page.goto(`${origin}/audit/`);
   const auditDenied = page.getByText("監査の画面には、監査の担当だけがログインできます。");

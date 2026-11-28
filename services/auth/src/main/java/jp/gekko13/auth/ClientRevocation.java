@@ -4,8 +4,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * 登録を外したクライアント。新しいトークンを出さず、出したトークンも有効性の問い合わせで無効にする（gekko_11 の G4、G10）。
- * 外したことは、共有のデータベースに置く。どのタスクで外しても、全部のタスクで効く（段 D の D1-a2）。
+ * 登録を外したクライアント。新しいトークンを出さず、出したトークンも有効性の問い合わせで無効にする（防御 G4、G10）。
+ * 外したことは、共有のデータベースに置く。どのタスクで外しても、全部のタスクで効く（フェーズ D の D1-a2）。
  */
 @Component
 class ClientRevocation {

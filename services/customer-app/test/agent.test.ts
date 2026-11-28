@@ -28,8 +28,8 @@ const handlers = () => {
   };
 };
 
-describe("AG-UI の接続（@ag-ui/client。gekko_11 の D-29）", () => {
-  it("回の間に流れる SSE のコメント（keep-alive）を読み飛ばす（段 D の D1-a3）", async () => {
+describe("AG-UI の接続（@ag-ui/client）", () => {
+  it("回の間に流れる SSE のコメント（keep-alive）を読み飛ばす（フェーズ D の D1-a3）", async () => {
     const [first, ...rest] = toolRun.map((e) => `data: ${JSON.stringify(e)}\n\n`);
     const body = [first, ": keep-alive\n\n", ": keep-alive\n\n", ...rest].join("");
     const agent = createAgent(
@@ -72,7 +72,7 @@ describe("AG-UI の接続（@ag-ui/client。gekko_11 の D-29）", () => {
     expect(sent[1]!.body.threadId).toBe(sent[0]!.body.threadId);
   });
 
-  it("断られると、状態の分かる失敗になる（401 なら、更新して送り直す）", async () => {
+  it("断られると、状態の分かる失敗になる（401 なら、更新してリトライする）", async () => {
     const agent = createAgent(
       "http://agent.test/agui",
       async () => ({}),
@@ -83,7 +83,7 @@ describe("AG-UI の接続（@ag-ui/client。gekko_11 の D-29）", () => {
     expect(statusOf(failure)).toBe(401);
   });
 
-  it("送り直せる（断られた回の後でも、同じ会話で次の回を走らせられる）", async () => {
+  it("リトライできる（断られた回の後でも、同じ会話で次の回を走らせられる）", async () => {
     let n = 0;
     const agent = createAgent(
       "http://agent.test/agui",
@@ -110,8 +110,8 @@ describe("AG-UI の接続（@ag-ui/client。gekko_11 の D-29）", () => {
   });
 });
 
-describe("つなぎが切れたときの送り直し（段 D の D1-a3）", () => {
-  it("渡した runId で送る。502 は、状態つきの誤りになり、送り直す対象になる", async () => {
+describe("接続が切れたときのリトライ（フェーズ D の D1-a3）", () => {
+  it("渡した runId で送る。502 は、状態つきの誤りになり、リトライする対象になる", async () => {
     const runIds: string[] = [];
     let n = 0;
     const agent = createAgent(
@@ -132,14 +132,14 @@ describe("つなぎが切れたときの送り直し（段 D の D1-a3）", () =
     expect(seen.texts).toEqual(["説明"]);
   });
 
-  it("ネットワークの誤りは送り直し、断られた要求（409、401）は送り直さない", async () => {
+  it("ネットワークの誤りはリトライ、断られた要求（409、401）はリトライしない", async () => {
     expect(transient(new TypeError("fetch failed"))).toBe(true);
     expect(transient(Object.assign(new Error("conflict"), { status: 409 }))).toBe(false);
     expect(transient(Object.assign(new Error("expired"), { status: 401 }))).toBe(false);
   });
 });
 
-describe("途中で切れた回の流し直し（段 D の D1-a3）", () => {
+describe("途中で切れた回の流し直し（フェーズ D の D1-a3）", () => {
   it("切れた回の書きかけを履歴に残さず、流し直しの文と道具の呼び出しをそのまま読む", async () => {
     const enc = new TextEncoder();
     let n = 0;

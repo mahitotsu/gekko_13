@@ -7,7 +7,7 @@ import java.util.Base64;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.erdtman.jcs.JsonCanonicalizer;
 
-/** JCS（RFC 8785）で正規化し、ハッシュを取る。顧客のアプリが署名した内容と、同じ規則で比べる（gekko_11 の D-1）。 */
+/** JCS（RFC 8785）で正規化し、ハッシュを取る。顧客のアプリが署名した内容と、同じ規則で比べる。 */
 final class Canonical {
 
 	private static final ObjectMapper JSON = new ObjectMapper();

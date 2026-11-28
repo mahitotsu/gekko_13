@@ -3,11 +3,11 @@ package jp.gekko13.backend;
 import java.util.Optional;
 
 /**
- * 防御が有効か。gekko_13 では、常に有効を返す（SecureDefenses）。gekko_11 の vulnerable の版（gekko_11 の D-24）は写していない。
+ * 防御が有効か。gekko_13 では、常に有効を返す（SecureDefenses）。gekko_11 の vulnerable の版は写していない。
  */
 public interface Defenses {
 
-	/** 保険会社のシステムで外せる防御（scenarios の 2-3）。 */
+	/** 保険会社のシステムで外せる防御（防御の番号は docs/knowledge/scenarios.md）。 */
 	String CUSTOMER_FROM_SUB = "G9";
 
 	String VERIFIED_FROM_TOKEN = "G11";
@@ -30,7 +30,7 @@ public interface Defenses {
 
 	boolean enabled(String id);
 
-	/** 外したときの外し方（gekko_11 の G13 は "off"、"mtls-only"、"agent-signed"）。 */
+	/** 外したときの外し方（防御 G13 は "off"、"mtls-only"、"agent-signed"）。 */
 	Optional<String> variant(String id);
 
 }

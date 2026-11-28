@@ -1,4 +1,4 @@
-/* 顧客のアプリの見た目（D-48）。Tailwind CSS が、使ったクラスから静的な CSS を作る。インラインのスタイルは使わない（G32）。
+/* 顧客のアプリの見た目。Tailwind CSS が、使ったクラスから静的な CSS を作る。インラインのスタイルは使わない（G32）。
    色は、意味ごとの値（トークン）で決め、ライトとダークで値を替える。部品は components/ui.tsx にある。 */
 @import "tailwindcss";
 
@@ -86,7 +86,7 @@
   }
 }
 
-/* 申込みの段。テストは #steps li.done と aria-current を見る */
+/* 申込みのステップ。テストは #steps li.done と aria-current を見る */
 #steps li {
   @apply flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-sm text-muted-foreground;
 }

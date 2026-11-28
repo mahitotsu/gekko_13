@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# AWS の段の資源を、決まった順番で作る。実行すると費用が出る（EC2 は動いている間、1 時間ごと）。
+# AWS の資源を、決まった順番で作る。実行すると費用が出る（EC2 は動いている間、1 時間ごと）。
 # 使い方: aws/deploy.sh
 #   GEKKO13_AZS=2 を付けると、インスタンスを 2 つの AZ に置く。既定は 1。入口のリバースプロキシの ENI は、いつも 2 つの AZ のサブネットに置く。
 #   GEKKO13_MAX_HOSTS でインスタンスの上限を（既定 4。タスクのオートスケーリングで増える分）変える。
 #   GEKKO13_INSTANCE_TYPES でインスタンスの種類を（スポットの候補。ちょうど 4 つ。既定は ecs.yaml の InstanceTypes）、
 #   GEKKO13_CONTAINER_INSIGHTS=enabled でメモリの測定を有効にする。インスタンスは全部スポットで起動する。
 #   GEKKO13_AUTOSCALING=true で、Keycloak と auth のタスクのオートスケーリング（2〜4）を作る。既定は作らず、どのサービスも 2 タスク
-#   （段 D の D1-a3。判断 56。性能を確かめるときに使う。アラームの固定費がかかる）。
-#   GEKKO13_ENGINE=claude で、営業 AI エージェントを本物の Claude にする（段 C。既定は台本）。持ち主のトークンは SSM に置く。
+#   （フェーズ D の D1-a3。判断 56。性能を確かめるときに使う。アラームの固定費がかかる）。
+#   GEKKO13_ENGINE=claude で、営業 AI エージェントを本物の Claude にする（フェーズ C。既定はスクリプト）。持ち主のトークンは SSM に置く。
 #   SSM になければ、local/run/claude-oauth-token（持ち主が claude setup-token で作って置く）から、値を出さずに送る。
 #   GEKKO13_TRACING=false で、トレース（collector と計装）を外す。既定は入れる（判断 63）。
-#   GEKKO13_SCENARIOS=true で、段 D の D1-b-2 の確かめの役の SPIRE の登録を作る。既定で送ると消える。役のタスクは aws/scenarios.sh が起こす。
-# 順番: registry → イメージとリバースプロキシの zip → network → db（共有の Aurora）→ ecs（基盤）→ apps（Keycloak と auth）→ flow（主の流れのサービス）→ entry（入口のリバースプロキシ）→ edge（CloudFront のディストリビューション）。
+#   GEKKO13_SCENARIOS=true で、フェーズ D の D1-b-2 のプローブの SPIRE の登録を作る。既定で送ると消える。役のタスクは aws/scenarios.sh が起動する。
+# 順番: registry → イメージとリバースプロキシの zip → network → db（共有の Aurora）→ ecs（基盤）→ apps（Keycloak と auth）→ flow（メインフローのサービス）→ entry（入口のリバースプロキシ）→ edge（CloudFront のディストリビューション）。
 # 秘密は画面にもファイルにも出さない。SSM の SecureString（AWS 管理のキー。月額なし）に直接入れる。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 段 C までの使い方（ドメインの接頭辞を渡す）を、黙って受け付けない
+# フェーズ C までの使い方（ドメインの接頭辞を渡す）を、黙って受け付けない
 if [ $# -gt 0 ]; then echo "引数は要らない: $*" >&2; exit 2; fi
-# サブネットはプライベートで IPv4 の経路がないので、公開 IPv4 は付けない（段 C の C-1b）
+# サブネットはプライベートで IPv4 の経路がないので、公開 IPv4 は付けない（フェーズ C の C-1b）
 PUBLIC_IPV4=false
 AZS=${GEKKO13_AZS:-1}
 MAX_HOSTS=${GEKKO13_MAX_HOSTS:-4}
@@ -34,7 +34,7 @@ HELPER=0.11.0
 OTEL=v0.51.0
 OTEL_SOURCE=public.ecr.aws/aws-observability/aws-otel-collector@sha256:955e240b27d7fd3c7995fd937db4b963975948eb553f656d8c37a564e5b5e07d
 TRACING=${GEKKO13_TRACING:-true}
-# 段 D の D1-b-2 の確かめの役の登録。true のときだけ作り、既定（false）で送ると消える。役のタスクは aws/scenarios.sh が起こす
+# フェーズ D の D1-b-2 のプローブの登録。true のときだけ作り、既定（false）で送ると消える。役のタスクは aws/scenarios.sh が起こす
 SCENARIOS=${GEKKO13_SCENARIOS:-false}
 ENGINE=${GEKKO13_ENGINE:-scripted}
 case $ENGINE in scripted | claude) ;; *) echo "GEKKO13_ENGINE は scripted か claude: $ENGINE" >&2; exit 2 ;; esac
@@ -48,10 +48,10 @@ APP_TAG=$(scripts/image-tag.sh "SPIRE=$SPIRE" Dockerfile .dockerignore package.j
 AUTH_TAG=$(scripts/image-tag.sh "" services/auth)
 KEYCLOAK_TAG=$(scripts/image-tag.sh "" services/keycloak)
 DB_INIT_TAG=$(scripts/image-tag.sh "" services/db-init)
-# 事務サービス（Python）と保険会社のシステム（Java。試験は共通の例も読む）。段 D の D1-a2-2
+# 事務サービス（Python）と保険会社のシステム（Java。テストは共通の例も読む）。フェーズ D の D1-a2-2
 MCP_TAG=$(scripts/image-tag.sh "" services/insurer-mcp ':!services/insurer-mcp/tests/**')
 BACKEND_TAG=$(scripts/image-tag.sh "" services/insurer-backend packages/token-guard/vectors)
-# 監査サービス（Go）。段 D の D1-a2-3
+# 監査サービス（Go）。フェーズ D の D1-a2-3
 AUDIT_TAG=$(scripts/image-tag.sh "" services/insurer-audit)
 LABEL="org.opencontainers.image.revision=$REVISION"
 
@@ -72,7 +72,7 @@ for s in $RUN_STACKS; do
 done
 
 cfn() { aws cloudformation deploy --region "$REGION" --no-fail-on-empty-changeset "$@"; }
-# ホストは、IPv6 で届くデュアルスタックの名前からイメージを取る（既定の dkr.ecr の名前は IPv4 だけ。docs/findings.md）
+# ホストは、IPv6 で届くデュアルスタックの名前からイメージを取る（既定の dkr.ecr の名前は IPv4 だけ。docs/knowledge/README.md）
 dualstack() { sed -E 's/\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com/.dkr-ecr.\1.on.aws/' <<<"$1"; }
 
 cfn --stack-name "$PREFIX-registry" --template-file aws/registry.yaml
@@ -94,12 +94,12 @@ copy "$OTEL_SOURCE" "$(out "$PREFIX-registry" OtelCollectorRepositoryUri):$OTEL"
 # spire-server の CLI を写すので、SPIRE の版を揃える
 docker buildx imagetools inspect "$APP_REPO:$APP_TAG" >/dev/null 2>&1 || \
   docker buildx build --platform linux/arm64 --build-arg "SPIRE=$SPIRE" --label "$LABEL" -f Dockerfile -t "$APP_REPO:$APP_TAG" --push .
-# 営業 AI エージェント（本物の Claude）。同じ材料から、Claude Code の本体を入れた段（--target sales-agent）を作る。タグは -agent を付ける
+# 営業 AI エージェント（本物の Claude）。同じ材料から、Claude Code の本体を入れたステージ（--target sales-agent）を作る。タグは -agent を付ける
 AGENT_TAG=$APP_TAG-agent
 docker buildx imagetools inspect "$APP_REPO:$AGENT_TAG" >/dev/null 2>&1 || \
   docker buildx build --platform linux/arm64 --build-arg "SPIRE=$SPIRE" --label "$LABEL" -f Dockerfile --target sales-agent -t "$APP_REPO:$AGENT_TAG" --push .
 
-# 認可サーバーとログインサーバー（Java）。どちらも、ビルドの段はビルドする側の CPU で動くので、エミュレーションは要らない
+# 認可サーバーとログインサーバー（Java）。どちらも、ビルドのステージはビルドする側の CPU で動くので、エミュレーションは要らない
 AUTH_REPO=$(out "$PREFIX-registry" AuthRepositoryUri)
 KEYCLOAK_REPO=$(out "$PREFIX-registry" KeycloakRepositoryUri)
 docker buildx imagetools inspect "$AUTH_REPO:$AUTH_TAG" >/dev/null 2>&1 || \
@@ -111,17 +111,17 @@ DB_INIT_REPO=$(out "$PREFIX-registry" DbInitRepositoryUri)
 docker buildx imagetools inspect "$DB_INIT_REPO:$DB_INIT_TAG" >/dev/null 2>&1 || \
   docker buildx build --platform linux/arm64 --label "$LABEL" -t "$DB_INIT_REPO:$DB_INIT_TAG" --push services/db-init
 
-# 事務サービス（Python）は、ビルドする側の CPU の段で、arm64 の wheel だけを取り込む（エミュレーションは要らない）
+# 事務サービス（Python）は、ビルドする側の CPU のステージで、arm64 の wheel だけをプルする（エミュレーションは要らない）
 MCP_REPO=$(out "$PREFIX-registry" InsurerMcpRepositoryUri)
 docker buildx imagetools inspect "$MCP_REPO:$MCP_TAG" >/dev/null 2>&1 || \
   docker buildx build --platform linux/arm64 --label "$LABEL" -t "$MCP_REPO:$MCP_TAG" --push services/insurer-mcp
-# 保険会社のシステム（Java）。ビルドの段はビルドする側の CPU で動く。試験の共通の例を、名前つきの文脈で渡す
+# 保険会社のシステム（Java）。ビルドのステージはビルドする側の CPU で動く。テストの共通の例を、名前つきの文脈で渡す
 BACKEND_REPO=$(out "$PREFIX-registry" InsurerBackendRepositoryUri)
 docker buildx imagetools inspect "$BACKEND_REPO:$BACKEND_TAG" >/dev/null 2>&1 || \
   docker buildx build --platform linux/arm64 --label "$LABEL" --build-context vectors=packages/token-guard/vectors \
     -t "$BACKEND_REPO:$BACKEND_TAG" --push services/insurer-backend
 
-# 監査サービス（Go）。ビルドの段はビルドする側の CPU で、arm64 向けに作る（エミュレーションは要らない）
+# 監査サービス（Go）。ビルドのステージはビルドする側の CPU で、arm64 向けに作る（エミュレーションは要らない）
 AUDIT_REPO=$(out "$PREFIX-registry" InsurerAuditRepositoryUri)
 docker buildx imagetools inspect "$AUDIT_REPO:$AUDIT_TAG" >/dev/null 2>&1 || \
   docker buildx build --platform linux/arm64 --label "$LABEL" -t "$AUDIT_REPO:$AUDIT_TAG" --push services/insurer-audit
@@ -152,21 +152,21 @@ put_secret() {
 }
 hex16() { openssl rand -hex 16 | tr -d '\n'; }
 hex24() { openssl rand -hex 24 | tr -d '\n'; }
-# 共有の Aurora（段 D の D1-a1）の管理者と、サービスごとのパスワード
+# 共有の Aurora（フェーズ D の D1-a1）の管理者と、サービスごとのパスワード
 put_secret "/$PREFIX/db/master-password" hex24
 for r in spire keycloak auth backend customer-app sales-agent audit; do put_secret "/$PREFIX/db/$r-password" hex24; done
 # auth のトークンの発行の鍵（RSA、PKCS#8 の PEM）。複数のタスクが同じ鍵で出し、確かめる
 put_secret "/$PREFIX/auth/signing-key" openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048
-# 保険会社のシステムの提示の鍵（P-256。段 D の D1-a3、判断 53）。秘密鍵（PKCS#8）と公開鍵（X.509）の PEM を並べて置く
+# 保険会社のシステムの提示の鍵（P-256。フェーズ D の D1-a3、判断 53）。秘密鍵（PKCS#8）と公開鍵（X.509）の PEM を並べて置く
 # （JDK だけでは、EC の秘密鍵から公開鍵を導けないため）。複数のタスクが同じ鍵で署名し、確かめる
 ec_pair() { local k; k=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256); printf '%s\n' "$k"; printf '%s\n' "$k" | openssl pkey -pubout; }
 put_secret "/$PREFIX/backend/offer-key" ec_pair
-# 顧客のアプリのセッションを、共有の Aurora に置くときの暗号鍵（AES-256、16 進で 32 バイト。段 D の D1-a3、判断 54）
+# 顧客のアプリのセッションを、共有の Aurora に置くときの暗号鍵（AES-256、16 進で 32 バイト。フェーズ D の D1-a3、判断 54）
 hex32() { openssl rand -hex 32 | tr -d '\n'; }
 put_secret "/$PREFIX/customer-app/state-key" hex32
 # 営業 AI エージェントの会話の暗号鍵（判断 55）。サービスごとに分ける
 put_secret "/$PREFIX/sales-agent/state-key" hex32
-# 営業 AI エージェントの本物の Claude の、持ち主のトークン（段 C）。持ち主だけが使う検証に限る。作り直しはしない（替えるときは、SSM を消してから送る）
+# 営業 AI エージェントの本物の Claude の、持ち主のトークン（フェーズ C）。持ち主だけが使う検証に限る。作り直しはしない（替えるときは、SSM を消してから送る）
 CLAUDE_TOKEN="/$PREFIX/sales-agent/claude-oauth-token"
 if [ "$ENGINE" = claude ] && ! has_param "$CLAUDE_TOKEN"; then
   [ -s local/run/claude-oauth-token ] || { echo "$CLAUDE_TOKEN が SSM になく、local/run/claude-oauth-token もない。claude setup-token で作って置く" >&2; exit 1; }
@@ -189,10 +189,10 @@ if ! has_param "$ROOT_KEY" && ! has_param "$ROOT_CERT"; then
 elif ! has_param "$ROOT_KEY" || ! has_param "$ROOT_CERT"; then
   echo "SPIRE の根の CA の鍵と証明書の片方だけが SSM にある。作り直すと信頼の根が替わるので、止める" >&2; exit 1
 fi
-# 固定の利用者（alice など）のパスワード（段 D の D1-a2）。ログインサーバーが、レルムの取り込みのときにハッシュにして Aurora に置く。
+# 固定の利用者（alice など）のパスワード（フェーズ D の D1-a2）。ログインサーバーが、レルムのインポートのときにハッシュにして Aurora に置く。
 # CloudFront の公開の名前で誰でも試せるので、gekko_11 の「demo」は使わない。持ち主は SSM から読む（docs/runbook.md）
 put_secret "/$PREFIX/login/demo-password" hex16
-# SPIRE の bundle endpoint（https_web）の TLS の証明書と鍵（段 D の D1-a2。gekko_11 の D-38）。SVID とは関係のない、使い捨ての自己署名の証明書で、
+# SPIRE の bundle endpoint（https_web）の TLS の証明書と鍵（フェーズ D の D1-a2）。SVID とは関係のない、使い捨ての自己署名の証明書で、
 # ログインサーバーが信じて、JWT-SVID を確かめる公開鍵を取る。名前は、SPIRE server のタスクの Cloud Map の名前。一緒に一度だけ作る
 BUNDLE_KEY="/$PREFIX/spire/bundle-tls-key"
 BUNDLE_CERT="/$PREFIX/spire/bundle-tls-cert"
@@ -228,7 +228,7 @@ else
 fi
 
 # テンプレートは、日本語のコメントを含めると、直接送れる大きさ（51,200 バイト）を超えることがある。
-# 送る前に、行頭のコメント（「# 」で始まる行）だけを除く。シバン（#!）は残す。S3 のバケットは使わない（docs/findings.md の 4-12）
+# 送る前に、行頭のコメント（「# 」で始まる行）だけを除く。シバン（#!）は残す。S3 のバケットは使わない（docs/knowledge/findings/4-12.md）
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP" "${SECRET_DIR:?}"' EXIT
 strip() { grep -v -E '^[[:space:]]*# ' "aws/$1.yaml" > "$TMP/$1.yaml"; echo "$TMP/$1.yaml"; }
@@ -274,7 +274,7 @@ cfn --stack-name "$PREFIX-apps" --template-file "$(strip apps)" --parameter-over
   "Running=$RUNNING" \
   "RpId=$(rp_id)"
 
-# 主の流れのサービス（段 D の D1-a2）。ディストリビューションのドメイン名（RpId）から issuer と origin を作るので、
+# メインフローのサービス（フェーズ D の D1-a2）。ディストリビューションのドメイン名（RpId）から issuer と origin を作るので、
 # ディストリビューションがまだなければ作らない（初めてのときは、もう一度この手順を回す）
 if [ -n "$(rp_id)" ] && [ "$(rp_id)" != None ]; then
   cfn --stack-name "$PREFIX-flow" --template-file "$(strip flow)" --capabilities CAPABILITY_IAM --parameter-overrides \
@@ -309,14 +309,14 @@ cfn --stack-name "$PREFIX-entry" --template-file aws/entry.yaml --capabilities C
   "Routes=/login=keycloak,/audit=insurer-audit,/=customer-app" \
   "PublicOrigin=$( [ -n "$(rp_id)" ] && [ "$(rp_id)" != None ] && echo "https://$(rp_id)" )"
 
-# 入口のディストリビューション。送り先は、入口のリバースプロキシのエンドポイント 1 つ。インスタンスが入れ替わっても、向け直しは要らない。
+# 入口のディストリビューション。オリジンは、入口のリバースプロキシのエンドポイント 1 つ。インスタンスが入れ替わっても、切り替えは要らない。
 # ディストリビューションを初めて作ったときは、RP ID がまだ空なので、もう一度この手順を回す（keycloak のタスク数が 0 のままになる）
 cfn --stack-name "$PREFIX-edge" --template-file aws/edge.yaml --parameter-overrides \
   "EntryFunctionArn=$(out "$PREFIX-entry" FunctionArn)" \
   "EntryEndpointArn=$(out "$PREFIX-entry" EndpointArn)" \
   "EntryDomainName=$(out "$PREFIX-entry" EndpointDomainName)"
 
-# 観察のダッシュボード（段 D の D1-a3。判断 57）。無料枠（3 つまで、1 つにメトリクス 50 まで）に収める
+# 観察のダッシュボード（フェーズ D の D1-a3。判断 57）。無料枠（3 つまで、1 つにメトリクス 50 まで）に収める
 if [ -n "$(rp_id)" ] && [ "$(rp_id)" != None ]; then
   cfn --stack-name "$PREFIX-dashboard" --template-file aws/dashboard.yaml --parameter-overrides \
     "ClusterName=$(out "$PREFIX-ecs" ClusterName)" \

@@ -1,6 +1,6 @@
-// 顧客のアプリの BFF（gekko_11 の D-41、RFC 10017 の 6.1 節）。OAuth の機密クライアントとして、ログインサーバーで A と P を受け取り、
+// 顧客のアプリの BFF（RFC 10017 の 6.1 節）。OAuth の機密クライアントとして、ログインサーバーで A と P を受け取り、
 // 画面の代わりに営業 AI エージェントと認可サーバーを呼ぶ。トークンと DPoP の鍵は、画面には出さない。
-// セッションは、2 つのタスクで共有するため、暗号化して共有のデータベースに置く（段 D の D1-a3。判断 54。packages/state）。
+// セッションは、2 つのタスクで共有するため、暗号化して共有のデータベースに置く（フェーズ D の D1-a3。判断 54。packages/state）。
 // 画面とは、HttpOnly の Cookie のセッションでつなぐ。顧客の承認（passkey の署名）は、今までどおり画面の端末で行う。
 import type { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -16,7 +16,7 @@ import { needsRefresh, verifyIdToken } from "../web/checks.ts";
 import { state } from "../../../packages/state/src/index.ts";
 import { warmKeys } from "../../../packages/token-guard/src/index.ts";
 
-/** 末端の呼び出し（認可サーバー）の 1 回の待ち。握手の待ちは 3 秒（mtlsFetch）。待ちは外側ほど長くする（段 D の D1-a3） */
+/** 末端の呼び出し（認可サーバー）の 1 回の待ち。ハンドシェイクのタイムアウトは 3 秒（mtlsFetch）。タイムアウトは外側ほど長くする（フェーズ D の D1-a3） */
 const LEAF_TIMEOUT_MS = 5_000;
 
 const env = (name: string, fallback?: string) => process.env[name] ?? fallback ?? "";
@@ -55,7 +55,7 @@ const svid = () => {
 const SESSION = "__Host-Http-session";
 const LOGIN = "__Host-Http-login";
 const COOKIE = { path: "/", secure: true, httpOnly: true, sameSite: "Strict" } as const;
-/** ログインの上限（gekko_11 の P-18）と、無操作で捨てるまでの時間。ログインサーバーの設定と揃える。 */
+/** ログインの上限と、無操作で捨てるまでの時間。ログインサーバーの設定と揃える。 */
 const MAX_AGE_MS = 60 * 60_000;
 const IDLE_MS = 30 * 60_000;
 
@@ -67,11 +67,11 @@ interface StoredSession {
   dpopKey: { privateJwk: webcrypto.JsonWebKey; publicJwk: webcrypto.JsonWebKey };
   access: string;
   refresh?: string;
-  /** 受信箱の番号を、認可サーバーに登録できたか（gekko_11 の D-26）。P は登録と passkey の一覧の読み取りにだけ使い、持ち続けない（gekko_11 の D-42、D-43）。 */
+  /** 受信箱の番号を、認可サーバーに登録できたか。P は登録と passkey の一覧の読み取りにだけ使い、持ち続けない。 */
   inboxRegistered: boolean;
-  /** passkey の作成か削除を頼んだときの結果（ログインサーバーの kc_action_status。gekko_11 の D-42、D-43）。 */
+  /** passkey の作成か削除を頼んだときの結果（ログインサーバーの kc_action_status）。 */
   passkeyAction?: PasskeyAction;
-  /** ログインサーバーにある、本人の passkey の一覧（gekko_11 の D-43）。読めなかったときは undefined。 */
+  /** ログインサーバーにある、本人の passkey の一覧。読めなかったときは undefined。 */
   passkeys?: Passkeys;
   created: number;
   used: number;
@@ -91,20 +91,20 @@ interface LoginState {
   nonce: string;
   /** P を受け取るときは、ログイン中のセッションに足す。 */
   sid?: string;
-  /** 端末の受信箱の番号。P を受け取ったら、認可サーバーに登録する（gekko_11 の D-26）。 */
+  /** 端末の受信箱の番号。P を受け取ったら、認可サーバーに登録する。 */
   inbox?: string;
-  /** この端末で、ログインと申込みの署名に使う passkey を登録してもらう（gekko_11 の D-42）。 */
+  /** この端末で、ログインと申込みの署名に使う passkey を登録してもらう。 */
   register?: boolean;
-  /** 本人の passkey を消してもらう。値は、ログインサーバーの中の資格情報の ID（gekko_11 の D-43）。 */
+  /** 本人の passkey を消してもらう。値は、ログインサーバーの中の資格情報の ID。 */
   remove?: string;
   at: number;
 }
 
-/** 受信箱の番号は、端末が作る推測できない値（gekko_11 の D-26）。 */
+/** 受信箱の番号は、端末が作る推測できない値。 */
 const INBOX = /^[A-Za-z0-9_-]{22,64}$/;
 
 type PasskeyResult = "success" | "cancelled" | "error";
-/** 本人の passkey の一覧。userHandle は passkey の利用者の ID（base64url）。公開鍵は含まない（gekko_11 の D-43）。 */
+/** 本人の passkey の一覧。userHandle は passkey の利用者の ID（base64url）。公開鍵は含まない。 */
 export interface Passkeys {
   userHandle: string;
   passkeys: { id: string; ref: string; label: string; created: number; transports?: string[] }[];
@@ -183,7 +183,7 @@ export function loginFetch(loginOrigin: string): typeof fetch {
 
 /**
  * ログインサーバーの公開鍵の一覧。ログインサーバーへの出口から取る。1 つを使い回し、期限を切らずに持つ。
- * 知らない kid が来たときだけ取り直す（30 秒に 1 回まで）。起動したら warmLoginKeys ですぐ取っておく（段 D の D1-a3）
+ * 知らない kid が来たときだけ取り直す（30 秒に 1 回まで）。起動したら warmLoginKeys ですぐ取っておく（フェーズ D の D1-a3）
  */
 let loginKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
 function loginJwks() {
@@ -203,7 +203,7 @@ export function warmLoginKeys(log: (o: object) => void): Promise<void> {
   return warmKeys(() => loginJwks().reload(), log);
 }
 
-/** ログインサーバーの機密クライアントの設定。クライアント認証は、SPIRE の JWT-SVID（gekko_11 の D-38、D-41）。 */
+/** ログインサーバーの機密クライアントの設定。クライアント認証は、SPIRE の JWT-SVID。 */
 function client() {
   const c = cfg();
   const base = `${c.issuer}/protocol/openid-connect`;
@@ -223,13 +223,13 @@ function client() {
   return config;
 }
 
-/** ID トークンを確かめる（gekko_11 の G21）。openid-client は既定で署名を確かめないので、自分で確かめる（gekko_11 の D-40）。 */
+/** ID トークンを確かめる（防御 G21）。openid-client は既定で署名を確かめないので、自分で確かめる。 */
 async function checkIdToken(idToken: string, nonce: string) {
   const c = cfg();
   return verifyIdToken(idToken, loginJwks(), { issuer: c.issuer, clientId: c.clientId, nonce });
 }
 
-/** ログインサーバーのログアウトの URL。確かめられる ID トークンだけを示す（gekko_11 の D-33）。示さなければ、ログインサーバーが確認の画面を出す。 */
+/** ログインサーバーのログアウトの URL。確かめられる ID トークンだけを示す。示さなければ、ログインサーバーが確認の画面を出す。 */
 export async function logoutUrl(idToken: string | undefined, jwks: Parameters<typeof compactVerify>[1]): Promise<string> {
   const { issuer, clientId, appOrigin } = cfg();
   const q = new URLSearchParams({ client_id: clientId, post_logout_redirect_uri: `${appOrigin}/` });
@@ -261,9 +261,9 @@ async function current(c: Context): Promise<Session | undefined> {
 }
 
 /**
- * A を更新する（gekko_11 の P-18）。使い回すと、ログインサーバーがログインごと止めるので、セッションごとに 1 つしか走らせない。
+ * A を更新する。使い回すと、ログインサーバーがログインごと止めるので、セッションごとに 1 つしか走らせない。
  * 2 つのタスクで共有するので、セッションの行をロックして更新する。ロックを待つ間に、ほかの要求が更新を済ませていれば、それを使う（判断 54）。
- * 更新にもクライアント認証が要るので、更新のトークンを盗んでも、顧客のアプリの身元がなければ使えない（gekko_11 の G31）。
+ * 更新にもクライアント認証が要るので、更新のトークンを盗んでも、顧客のアプリの ID がなければ使えない（防御 G31）。
  */
 async function renew(session: Session): Promise<void> {
   const seen = session.access;
@@ -303,15 +303,15 @@ async function startLogin(c: Context, kind: LoginState["kind"], extra: Pick<Logi
     state: login.state,
     nonce: login.nonce,
     ...(kind === "apply" ? { authorization_details: JSON.stringify(cfg().terms) } : { prompt: "none" }),
-    // passkey の作成を頼まれたときは、ログインサーバーの画面で登録してもらう（Keycloak の AIA。gekko_11 の D-42、D-43）
+    // passkey の作成を頼まれたときは、ログインサーバーの画面で登録してもらう（Keycloak の AIA）
     ...(login.register ? { kc_action: "webauthn-register-passwordless" } : {}),
-    // 削除を頼まれたときは、ログインサーバーが確認の画面を出し、本人に確かめてから消す（Keycloak の delete_credential。gekko_11 の D-43）
+    // 削除を頼まれたときは、ログインサーバーが確認の画面を出し、本人に確かめてから消す（Keycloak の delete_credential）
     ...(login.remove ? { kc_action: `delete_credential:${login.remove}` } : {}),
   });
   return c.redirect(url.href, 302);
 }
 
-/** 認可サーバーを、P と DPoP の proof で呼ぶ。宛先と経路は決まったものだけ（gekko_11 の D-42）。 */
+/** 認可サーバーを、P と DPoP の proof で呼ぶ。宛先と経路は決まったものだけ。 */
 async function callAuth(session: Session, p: string, method: "GET" | "POST", path: "/contacts/inbox" | "/passkeys/mine", body?: unknown) {
   const { authOrigin, authId } = cfg();
   const url = `${authOrigin}${path}`;
@@ -328,12 +328,12 @@ async function callAuth(session: Session, p: string, method: "GET" | "POST", pat
   }).catch(() => undefined);
 }
 
-/** 受信箱の番号を、本人の連絡先として、認可サーバーに登録する（gekko_11 の D-26）。 */
+/** 受信箱の番号を、本人の連絡先として、認可サーバーに登録する。 */
 async function registerInbox(session: Session, p: string, inbox: string): Promise<boolean> {
   return Boolean((await callAuth(session, p, "POST", "/contacts/inbox", { inbox }))?.ok);
 }
 
-/** 本人の passkey の一覧を、認可サーバーから読む（gekko_11 の D-43）。読めなければ undefined。 */
+/** 本人の passkey の一覧を、認可サーバーから読む。読めなければ undefined。 */
 async function readPasskeys(session: Session, p: string): Promise<Passkeys | undefined> {
   const res = await callAuth(session, p, "GET", "/passkeys/mine");
   if (res?.ok) return (await res.json()) as Passkeys;
@@ -353,7 +353,7 @@ export function addBff(app: Hono) {
     });
   });
 
-  /** 戻り先。認可コードを、JWT-SVID のクライアント認証と DPoP で替える。奪われた認可コードは、顧客のアプリの身元がなければ替えられない。 */
+  /** 戻り先。認可コードを、JWT-SVID のクライアント認証と DPoP で替える。奪われた認可コードは、顧客のアプリの ID がなければ替えられない。 */
   app.get("/callback", async (c, next) => {
     const url = new URL(c.req.url, cfg().appOrigin);
     if (!url.searchParams.has("code") && !url.searchParams.has("error")) return next();
@@ -377,9 +377,9 @@ export function addBff(app: Hono) {
       const { sub } = await checkIdToken(tokens.id_token, login.nonce);
       if (login.kind === "passkeys") {
         if (!existing || existing.sub !== sub) return fail("ログイン中の利用者と違う");
-        // P で、端末の受信箱の番号を、本人の連絡先として登録する（gekko_11 の D-26、D-42）。P は持ち続けない
+        // P で、端末の受信箱の番号を、本人の連絡先として登録する。P は持ち続けない
         if (login.inbox) existing.inboxRegistered = await registerInbox(existing, tokens.access_token, login.inbox);
-        // 本人の passkey の一覧も、同じ P で読む。画面は、端末に一覧を伝え、空なら作成を促す（gekko_11 の D-43）
+        // 本人の passkey の一覧も、同じ P で読む。画面は、端末に一覧を伝え、空なら作成を促す
         existing.passkeys = await readPasskeys(existing, tokens.access_token);
         await save(existing);
         return c.redirect("/", 302);
@@ -413,7 +413,7 @@ export function addBff(app: Hono) {
   });
 
   /**
-   * サインアウト（OpenID Connect の RP-Initiated Logout。gekko_11 の D-33）。セッションを消し、画面には、ログインサーバーへ送る URL を返す。
+   * サインアウト（OpenID Connect の RP-Initiated Logout）。セッションを消し、画面には、ログインサーバーへ送る URL を返す。
    * ログインサーバーが再起動して鍵が替わると、前の ID トークンはエラーの画面になるので、確かめられるものだけを示す。
    */
   app.post("/bff/logout", async (c) => {
@@ -426,8 +426,8 @@ export function addBff(app: Hono) {
   });
 
   /**
-   * 営業 AI エージェントとの AG-UI を、A と DPoP の proof を付けて中継する（gekko_11 の D-29）。回の前に、A の残りが短ければ更新し、
-   * 401 なら、1 度だけ更新して送り直す（gekko_11 の P-18）。401 は受け口で断られるので、回は始まっていない。
+   * 営業 AI エージェントとの AG-UI を、A と DPoP の proof を付けて中継する。回の前に、A の残りが短ければ更新し、
+   * 401 なら、1 度だけ更新してリトライする。401 はエンドポイントで断られるので、回は始まっていない。
    */
   app.post("/bff/agui", async (c) => {
     if (!sameOrigin(c)) return c.json({ error: "要求の出どころを確かめられない" }, 403);
@@ -458,7 +458,7 @@ export function addBff(app: Hono) {
       return new Response(res.body, { status: res.status, headers: { "content-type": res.headers.get("content-type") ?? "application/json", "cache-control": "no-cache" } });
     } catch (e) {
       if (e instanceof LoginExpired) return c.json({ error: "ログインの有効期間が切れた" }, 401);
-      // 営業 AI エージェントに、送り直しても届かなかった（止まったタスクに当たり続けたなど）。画面は、同じ答えをもう一度送れる（段 D の D1-a3）
+      // 営業 AI エージェントに、リトライしても届かなかった（止まったタスクに当たり続けたなど）。画面は、同じ答えをもう一度送れる（フェーズ D の D1-a3）
       console.log(JSON.stringify({ at: new Date().toISOString(), svc: "customer-app", ev: "agent_unavailable", error: (e as Error).message }));
       return c.json({ error: "営業 AI エージェントに一時的につながらない。少し待って、もう一度送ってください" }, 503);
     }

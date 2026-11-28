@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.keycloak.protocol.oidc.rar.InvalidAuthorizationDetailsException;
 import org.keycloak.representations.AuthorizationDetailsJSONRepresentation;
 
-/** 取決めの範囲の形の確かめ（gekko_11 の D-39）。契約の種類と上限がそろえば通し、欠ければ断る。 */
+/** 取決めの範囲の形の確かめ。契約の種類と上限がそろえば通し、欠ければ断る。 */
 class InsuranceTermsProcessorTest {
 
 	private final InsuranceTermsProcessor processor = new InsuranceTermsProcessor();

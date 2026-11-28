@@ -7,7 +7,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-/** ログインサーバーの資格情報から、passkey の識別子と公開鍵を取り出す（gekko_11 の D-42）。 */
+/** ログインサーバーの資格情報から、passkey の識別子と公開鍵を取り出す。 */
 class LoginDirectoryTest {
 
 	private final LoginDirectory directory = new LoginDirectory(

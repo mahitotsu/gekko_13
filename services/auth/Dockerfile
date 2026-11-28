@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -q -B package
 
 FROM eclipse-temurin:21-jre
 COPY --from=build /src/target/auth.jar /app/auth.jar
-# トレースの計装（段 T）。タスクの定義が JAVA_TOOL_OPTIONS で指したときだけ読む。/app ができたあとに足す（先に足すと、--chmod が /app にも当たる）
+# トレースの計装（ステップ T）。タスクの定義が JAVA_TOOL_OPTIONS で指したときだけ読む。/app ができたあとに足す（先に足すと、--chmod が /app にも当たる）
 ADD --chmod=0644 --checksum=sha256:da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d https://repo1.maven.org/maven2/io/opentelemetry/javaagent/opentelemetry-javaagent/2.34.0/opentelemetry-javaagent-2.34.0.jar /app/otel.jar
 USER 1000
 # spiffe-helper が SVID を書くまで待ってから起動する。SSL バンドルは、起動のときにファイルがないと失敗するため。

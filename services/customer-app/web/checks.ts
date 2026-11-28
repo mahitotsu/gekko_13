@@ -1,5 +1,5 @@
-// 顧客のアプリが、ブラウザの中で確かめること（scenarios の 2-3 の顧客のアプリの表）。
-// gekko_11 の防御 G21: ID トークン、G22: 案の署名、G23: 確認画面を署名する内容から作る。画面の部品から切り離し、単体テストで確かめる。
+// 顧客のアプリが、ブラウザの中で確かめること（防御 G21〜G23。docs/knowledge/scenarios.md）。
+// 防御 G21: ID トークン、G22: 案の署名、G23: 確認画面を署名する内容から作る。画面の部品から切り離し、単体テストで確かめる。
 import { decodeJwt, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { challengeOf } from "./codec.ts";
 
@@ -89,14 +89,14 @@ const yen = (n: number) => `${n.toLocaleString("ja-JP")} 円`;
 
 /**
  * G23: 意向確認書面の画面（署名の 1/2）は、意向確認の内容そのものから作る。営業 AI エージェントの説明文は使わない。
- * 案の名前は、意向確認の案の番号で、署名を確かめた提示（gekko_11 の G22）から引く。
+ * 案の名前は、意向確認の案の番号で、署名を確かめた提示（防御 G22）から引く。
  */
 export function intentRowsOf(intent: Intent, plans: Plan[]): Row[] {
   return [
     { key: "customer", label: "契約者", value: intent.customer },
     { key: "plan-name", label: "選んだ案", value: plans.find((p) => p.id === intent.planId)?.name ?? "（示された案にない）" },
     { key: "plan-id", label: "案の番号", value: intent.planId },
-    // 振返り: 当初の意向と最終の意向を比べて読めるようにする（gekko_11 の P-17）
+    // 振返り: 当初の意向と最終の意向を比べて読めるようにする
     ...(intent.initialWish ? [{ key: "initial-wish", label: "当初の意向", value: intent.initialWish }] : []),
     { key: "wish", label: intent.initialWish ? "最終の意向" : "意向", value: intent.wish },
     ...(intent.changeNote ? [{ key: "change-note", label: "違いと経緯", value: intent.changeNote }] : []),
@@ -127,7 +127,7 @@ export function termsRowsOf(terms: { kinds: string[]; maxBenefit: number }[]): R
 /** 回を始める前に A を更新する、残り時間の境目。営業 AI エージェントの 1 回の番が、途中で切れないだけの余裕を持つ。 */
 export const REFRESH_MARGIN_MS = 120_000;
 
-/** A の残りが短く、更新が要るか（gekko_11 の P-18）。中身を読むだけで、確かめは、受け取る側の token-guard が行う。 */
+/** A の残りが短く、更新が要るか。中身を読むだけで、確かめは、受け取る側の token-guard が行う。 */
 export function needsRefresh(token: string, now: number, marginMs = REFRESH_MARGIN_MS): boolean {
   try {
     const { exp } = decodeJwt(token);

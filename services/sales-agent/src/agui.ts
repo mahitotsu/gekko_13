@@ -1,7 +1,7 @@
-// AG-UI の受け口（gekko_11 の D-29）。AG-UI 1.0 の HTTP と SSE: POST で RunAgentInput を受け、SSE で 1 回分のイベントを返す。
+// AG-UI のエンドポイント。AG-UI 1.0 の HTTP と SSE: POST で RunAgentInput を受け、SSE で 1 回分のイベントを返す。
 // 回は、営業 AI エージェントが画面側の道具を呼んだところ（顧客の答えを待つ）か、番が終わったところで閉じる。
-// 顧客の答えは、次の回の tool message で届く。トークンは token-guard が確かめ（gekko_11 の G20）、会話は本人（sub）に結び付ける。
-// 会話は共有のデータベースに置き、回ごとに、行をロックして読み、区切りまで進め、書き戻してから、イベントを流す（段 D の D1-a3。判断 55）。
+// 顧客の答えは、次の回の tool message で届く。トークンは token-guard が確かめ（防御 G20）、会話は本人（sub）に結び付ける。
+// 会話は共有のデータベースに置き、回ごとに、行をロックして読み、区切りまで進め、書き戻してから、イベントを流す（フェーズ D の D1-a3。判断 55）。
 // 書き戻す前に流すと、画面が次の答えを送ったときに、別のタスクが古い会話を読みうるためである。ヘッダーと RUN_STARTED だけは、先に返す。
 import { contentToText, EventType, type BaseEvent } from "@ag-ui/core";
 import { RunAgentInputSchema } from "@ag-ui/core/schemas";
@@ -17,12 +17,12 @@ const sse = (event: object) => `data: ${JSON.stringify(event)}\n\n`;
 
 /** 会話は、15 分使われなければ捨てる。 */
 const IDLE_MS = 15 * 60_000;
-/** 回を進めている間、SSE のコメントを流す間隔。入口の待ちの上限（UPSTREAM_TIMEOUT_MS、25 秒）より十分短くする。 */
+/** 回を進めている間、SSE のコメントを流す間隔。入口のタイムアウト（UPSTREAM_TIMEOUT_MS、25 秒）より十分短くする。 */
 const KEEPALIVE_MS = 5_000;
 
 /**
- * 手元の確かめだけで使う切り方（段 D の D1-a3。AWS のタスク定義には付けない）。1 にすると、回を進めて書き戻したあと、
- * 各 runId の 1 回目だけ、イベントを半分流したところでつなぎを切る。画面が同じ runId で送り直し、流し直しで続くかを見る。
+ * 手元の確かめだけで使う切り方（フェーズ D の D1-a3。AWS のタスク定義には付けない）。1 にすると、回を進めて書き戻したあと、
+ * 各 runId の 1 回目だけ、イベントを半分流したところで接続を切る。画面が同じ runId でリトライ、流し直しで続くかを見る。
  */
 const CUT_STREAM = process.env.GEKKO13_FAULT_CUT_STREAM === "1";
 const cut = new Set<string>();
@@ -42,7 +42,7 @@ export async function handleRun(c: Context, engine: Engine) {
   const parsed = RunAgentInputSchema.safeParse(await c.req.json().catch(() => undefined));
   if (!parsed.success) return c.json({ error: "RunAgentInput の形が違う" }, 400);
   const input = parsed.data;
-  // 受け口（main.ts）が、token-guard で確かめたトークンと主張を、受けた要求に付ける。ヘッダーでは受け取らない（偽れないように）
+  // エンドポイント（main.ts）が、token-guard で確かめたトークンと主張を、受けた要求に付ける。ヘッダーでは受け取らない（偽れないように）
   const verified = (c.env as { incoming?: IncomingMessage & { verified?: Verified } } | undefined)?.incoming?.verified;
   if (!verified) return c.json({ error: "確かめたトークンがない" }, 403);
   const claims = encodeClaims(verified.claims);
@@ -59,7 +59,7 @@ export async function handleRun(c: Context, engine: Engine) {
     if (!waiting && !input.messages.some((m) => m.role === "user")) throw new Refused(400, "顧客の文（user message）がない");
     return data;
   };
-  /** 同じ runId の送り直しなら、その回で流したイベント。本人の会話であることは、先に確かめる。 */
+  /** 同じ runId のリトライなら、その回で流したイベント。本人の会話であることは、先に確かめる。 */
   const replayOf = (raw: string | undefined): Item[] | undefined => {
     if (!raw) return undefined;
     const data = JSON.parse(raw) as ThreadData;
@@ -77,7 +77,7 @@ export async function handleRun(c: Context, engine: Engine) {
   }
 
   // ヘッダーと RUN_STARTED は、回を進める前に返す。回の中で、ほかのサービスの呼び出しが待たされても、入口と BFF が見切らないように、
-  // 進めている間は SSE のコメントを流す（段 D の D1-a3）。イベントそのものは、会話を書き戻してから流す
+  // 進めている間は SSE のコメントを流す（フェーズ D の D1-a3）。イベントそのものは、会話を書き戻してから流す
   c.header("content-type", "text/event-stream");
   c.header("cache-control", "no-cache");
   return stream(c, async (s) => {
@@ -87,7 +87,7 @@ export async function handleRun(c: Context, engine: Engine) {
     let items: Item[];
     try {
       items = replay ?? await state().locked("conversation", input.threadId, async (raw) => {
-        // ロックを待つ間に、同じ runId の送り直しが先に進めていたら、その結果を流す（会話は変えない）
+        // ロックを待つ間に、同じ runId のリトライが先に進めていたら、その結果を流す（会話は変えない）
         const done = replayOf(raw);
         if (done) return { result: done };
         const t = new Thread(check(raw));

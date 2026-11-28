@@ -1,6 +1,6 @@
 package main
 
-// 監査の画面（契約の一覧と、契約ごとの突き合わせ）と、同じ中身の JSON の受け口（gekko_11 の AuditController）。
+// 監査の画面（契約の一覧と、契約ごとの突き合わせ）と、同じ中身の JSON のエンドポイント（gekko_11 の AuditController）。
 // 入口のリバースプロキシが /audit の下を送る。役割が監査の者だけが使える。
 
 import (
@@ -40,7 +40,7 @@ type page struct {
 	Report    *Report
 }
 
-// Handler は、/audit の下の受け口を組み立てる。
+// Handler は、/audit の下のエンドポイントを組み立てる。
 // source は、要求ごとに出どころを作る（1 つの要求の間だけ、読んだ記録を使い回す）。
 func Handler(base string, auth *Auth, source func(context.Context) Source) http.Handler {
 	mux := http.NewServeMux()
@@ -130,7 +130,7 @@ func Handler(base string, auth *Auth, source func(context.Context) Source) http.
 		}{report, report.Groups()})
 	}))
 	// 入口のリバースプロキシは、/audit を付けたまま送る。/audit（末尾のスラッシュなし）は /audit/ へ送る。
-	// StripPrefix のあとのパスが空になり、ServeMux が「/」へ送り直すと、顧客のアプリへ行ってしまうため
+	// StripPrefix のあとのパスが空になり、ServeMux が「/」へリトライすると、顧客のアプリへ行ってしまうため
 	stripped := http.StripPrefix(base, mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == base {

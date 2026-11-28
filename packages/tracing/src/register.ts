@@ -1,4 +1,4 @@
-// トレースの計装（D1-a2 の残り、段 T）。node --import で、アプリより先に読む。OTEL_EXPORTER_OTLP_ENDPOINT がなければ、何もしない。
+// トレースの計装（D1-a2 の残り、ステップ T）。node --import で、アプリより先に読む。OTEL_EXPORTER_OTLP_ENDPOINT がなければ、何もしない。
 // 自動の計装で、受けた要求、呼んだ要求（node:http、node:https、fetch）、PostgreSQL の問い合わせをスパンにし、W3C の traceparent を渡す。
 // 本文とヘッダーは取らない。URL のクエリは、ここでは消さず、collector が属性ごと消す（認可コードが載るため）。
 // 送信は裏で行う。collector に届かなくても、アプリは止めない。トレースは原因を探す道具で、監査の証拠にはしない。

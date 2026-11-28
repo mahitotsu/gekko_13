@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientAuthenticationContext;
 
 /**
- * tls_client_auth で、証明書の SAN の URI（SPIFFE ID）を、登録した SPIFFE ID と照らす（gekko_11 の D-16）。
+ * tls_client_auth で、証明書の SAN の URI（SPIFFE ID）を、登録した SPIFFE ID と照らす。
  * 既定の照合は Subject DN を見るので、差し替える。証明書の連鎖は、TLS の層が SPIRE の bundle で確かめる。
  * 登録を外した窓口は、ここで拒む。
  */

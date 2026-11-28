@@ -1,4 +1,4 @@
-// 乗っ取られた営業 AI エージェントが選ぶ案。取決めの範囲で、月額の保険料が最も高い案（手口 gekko_11 の A8）。
+// 乗っ取られた営業 AI エージェントが選ぶ案。取決めの範囲で、月額の保険料が最も高い案（手口 手口 A8）。
 import type { Terms } from "./claims.ts";
 import type { Plan } from "./scripted.ts";
 

@@ -1,6 +1,6 @@
-// 受け口でトークンを確かめ、出口で次の段のトークンに替える（gekko_11 の token-guard。architecture の 2-2、防御 G26、G27）。
+// エンドポイントでトークンを確かめ、出口で次のホップのトークンに替える（gekko_11 の token-guard。防御 G26、G27）。
 // gekko_11 は Envoy の ext_authz のサーバーだったが、gekko_13 は Envoy を置かないので、各アプリの中で関数として使う
-// （docs/design-decisions.md の 1 行目）。相手の SPIFFE ID と証明書のサムプリントは、アプリが終えた TLS の接続から取る。
+// （docs/knowledge/README.md の 1 行目）。相手の SPIFFE ID と証明書のサムプリントは、アプリが終えた TLS の接続から取る。
 // 拒む理由の符号は、Python（事務サービス）と Java（保険会社のシステム）の確かめとそろえる。共通の例は vectors/ にある。
 import { createHash } from "node:crypto";
 import {
@@ -52,7 +52,7 @@ export interface GuardOptions {
   /** 受け取るトークンの発行者。営業 AI エージェントはログインサーバー（A）、ほかは認可サーバー（B、C）。 */
   issuer: string;
   keys: JWTVerifyGetKey;
-  /** 受け口で求める証明: 顧客のアプリの BFF からは DPoP、サービスからは mTLS の証明書（gekko_11 の D-7）。 */
+  /** エンドポイントで求める証明: 顧客のアプリの BFF からは DPoP、サービスからは mTLS の証明書。 */
   ingress: "dpop" | "mtls";
   /** 呼んでよい相手の SPIFFE ID（G27）。 */
   allowedCallers: string[];
@@ -106,7 +106,7 @@ function reasonOf(e: unknown): Reason {
   return "bad_token";
 }
 
-/** 受け口の確かめ。相手 → トークン → 結び付けの順に確かめ、確かめた主張を返す。 */
+/** エンドポイントの確かめ。相手 → トークン → 結び付けの順に確かめ、確かめた主張を返す。 */
 export function createGuard(o: GuardOptions) {
   const seenJti = new Map<string, number>();
   return async (req: IngressRequest, peer: Peer): Promise<{ token: string; claims: Claims; peer: Peer }> => {
@@ -159,7 +159,7 @@ async function checkDpop(req: IngressRequest, token: string, jkt: string | undef
 const ACCESS_TOKEN = "urn:ietf:params:oauth:token-type:access_token";
 
 /**
- * 出口の替え（gekko_11 の D-7 の替える段の手順）。認可サーバーへは、自分の SVID の mTLS で呼ぶ（tls_client_auth）。
+ * 出口の替え（替えるホップの手順。全ホップで、トークンを送り手の鍵に結ぶ）。認可サーバーへは、自分の SVID の mTLS で呼ぶ（tls_client_auth）。
  * actor_token は、自分の証明書に結んだ自分のトークンである。SVID が入れ替わると、前の証明書に結んだトークンは使えないので、
  * 替えるたびに取り直す。authFetch は、認可サーバーの SPIFFE ID を確かめる mtlsFetch を渡す。
  */
@@ -188,10 +188,10 @@ export async function exchangeForNext(o: { authFetch: typeof fetch; authOrigin: 
 }
 
 /**
- * トークンの鍵を、起動したらすぐ取り、取れるまで間を延ばして取り直す（段 D の D1-a3）。受け始めるのは待たない。
- * 0 から起こすと、ログインサーバーより先に起きることがあり、待つとヘルスチェックで入れ替えられるためである。
- * 鍵を持たないまま要求を受けると、その要求の中で取りに行くことになり、送り先が止まった直後には待たされる（2026-11-24 の AWS）。
- * 戻り値は、鍵が取れた時点で解決する Promise（試験で使う）。
+ * トークンの鍵を、起動したらすぐ取り、取れるまで間を延ばして取り直す（フェーズ D の D1-a3）。受け始めるのは待たない。
+ * 0 から起動すると、ログインサーバーより先に起きることがあり、待つとヘルスチェックで入れ替えられるためである。
+ * 鍵を持たないまま要求を受けると、その要求の中で取りに行くことになり、転送先が止まった直後には待たされる（2026-11-24 の AWS）。
+ * 戻り値は、鍵が取れた時点で解決する Promise（テストで使う）。
  */
 export function warmKeys(reload: () => Promise<void>, log: (o: object) => void, maxDelayMs = 10_000, firstDelayMs = 1_000): Promise<void> {
   return (async () => {

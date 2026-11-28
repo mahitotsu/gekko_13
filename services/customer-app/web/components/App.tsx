@@ -1,7 +1,7 @@
-// 顧客のアプリの画面（gekko_11 の D-40）。トークンと鍵は BFF が持ち、画面は持たない（gekko_11 の D-41）。
-// ログインの後は、営業 AI エージェントと AG-UI でやりとりし、カードを積んで進む（gekko_11 の D-29、D-34）。営業 AI エージェントが、
+// 顧客のアプリの画面。トークンと鍵は BFF が持ち、画面は持たない。
+// ログインの後は、営業 AI エージェントと AG-UI でやりとりし、カードを積んで進む。営業 AI エージェントが、
 // 質問、案の提示、意向確認書面、申込書を、画面側の道具として呼び、この画面が顧客の答え（選択と署名）を返す。
-// 契約内容は、営業 AI エージェントを通らずに受信箱へ届き、端末に残した写しと照合する（architecture の 3 章）。
+// 契約内容は、営業 AI エージェントを通らずに受信箱へ届き、端末に残した写しと照合する（メインフローの照合のステップ）。
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { device as thisDevice, usedPasskey, type Auth, type Config, type Device, type Session } from "../auth.ts";
 import { termsRowsOf } from "../checks.ts";
@@ -97,7 +97,7 @@ function Inbox({ session, device, hidden, visible, onError }: { session: Session
 }
 
 /**
- * 「パスキー」の欄（gekko_11 の D-43）。保険会社にある本人の passkey の一覧と、作成と削除。
+ * 「パスキー」の欄。保険会社にある本人の passkey の一覧と、作成と削除。
  * この端末に passkey があるかは、ブラウザが教えないので、一覧は保険会社にあるものだけを示す。
  * 使えなくなった端末の passkey を見分けられるよう、作った環境と日時（名前）と、この端末で署名に使えたものの印を出す。
  */
@@ -140,7 +140,7 @@ export function App({ cfg, auth, enabled, replica }: Props) {
   const [session, setSession] = useState<Session>();
   const [device, setDevice] = useState<Device>();
   const [tab, setTab] = useState<"apply" | "inbox" | "passkeys">("apply");
-  // 保険会社に本人の passkey がないときに、作成を促す（gekko_11 の D-43）。「後で」で閉じる
+  // 保険会社に本人の passkey がないときに、作成を促す。「後で」で閉じる
   const [prompt, setPrompt] = useState(false);
   const [error, setError] = useState<string>();
   // ログインのときの知らせ（ログインの失敗、受信箱と passkey の登録）。申込みのカードは、表示のたびに自分のエラーで error を上書きするので、分けて持つ
@@ -172,7 +172,7 @@ export function App({ cfg, auth, enabled, replica }: Props) {
         if (action === "delete" && status === "error") setNotice("パスキーを消せませんでした。");
       }
       if (current.passkeys) {
-        // 保険会社にある一覧を端末に伝え、保険会社が忘れた古い passkey を、端末に片付けてもらう（gekko_11 の D-43）
+        // 保険会社にある一覧を端末に伝え、保険会社が忘れた古い passkey を、端末に片付けてもらう
         signalAccepted(cfg.rpId, current.passkeys.userHandle, current.passkeys.passkeys.map((k) => k.id));
         setPrompt(current.passkeys.passkeys.length === 0);
       }
@@ -246,7 +246,7 @@ export function App({ cfg, auth, enabled, replica }: Props) {
   );
 }
 
-/** 防御を外せる複製（vulnerable）の帯。secure の版は、この帯を出さない（gekko_11 の D-24）。 */
+/** 防御を外せる複製（vulnerable）の帯。secure の版は、この帯を出さない。 */
 function ReplicaBanner({ off }: { off: string[] }) {
   return (
     <div data-testid="replica-banner" className="border-b border-warning/60 bg-warning-soft px-4 py-2 text-center text-sm">

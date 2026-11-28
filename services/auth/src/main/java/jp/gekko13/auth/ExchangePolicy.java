@@ -2,7 +2,7 @@ package jp.gekko13.auth;
 
 import java.util.Map;
 
-/** 誰に、どの宛先のトークンを出すか（architecture の 4-4、D-7）。 */
+/** 誰に、どの宛先のトークンを出すか。 */
 final class ExchangePolicy {
 
 	static final String CUSTOMER_APP = "customer-app";
@@ -13,7 +13,7 @@ final class ExchangePolicy {
 
 	static final String INSURER_BACKEND = "insurer-backend";
 
-	/** 認可サーバー自身。受信箱の番号の登録と passkey の一覧の読み取りに使う P の宛先（gekko_11 の D-42、D-43）。 */
+	/** 認可サーバー自身。受信箱の番号の登録と passkey の一覧の読み取りに使う P の宛先。 */
 	static final String INSURER_AUTH = "insurer-auth";
 
 	/** 替えを頼む窓口ごとに、替えてよい宛先。 */

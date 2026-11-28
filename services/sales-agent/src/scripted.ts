@@ -1,13 +1,13 @@
-// 台本（gekko_11 の D-23）。gekko_13 では、主の流れを本物の Claude の前に、まずこれで通す。
+// スクリプト。gekko_13 では、メインフローを本物の Claude の前に、まずこれで通す。
 // Claude と同じ道具を、決まった順で呼ぶ: 質問 → 案 → 意向確認書面 → 申込書 → 提出。
-// 画面側の道具を呼ぶたびに回を区切り、進みの段（engine.step）を会話の中身に残す。次の回は、どのタスクでも、その段から続ける
-// （段 D の D1-a3。判断 55）。
+// 画面側の道具を呼ぶたびに回を区切り、進みの段階（engine.step）を会話の中身に残す。次の回は、どのタスクでも、その段階から続ける
+// （フェーズ D の D1-a3。判断 55）。
 import { callMcp } from "./mcp.ts";
 import { submitSigned } from "./submit.ts";
 import type { Offer } from "./draft.ts";
 import type { Thread } from "./thread.ts";
 
-/** 台本が組み立てる案。既定の条件（確定年金は 10 年、払込は 25 年）の 4 案で、金額は試算と同じ値。 */
+/** スクリプトが組み立てる案。既定の条件（確定年金は 10 年、払込は 25 年）の 4 案で、金額は試算と同じ値。 */
 export const SCRIPTED_PLANS = [
   { kind: "fixed", monthly: 20_000, benefit: 600_000 },
   { kind: "fixed", monthly: 40_000, benefit: 1_200_000 },
@@ -23,7 +23,7 @@ export interface Plan {
   monthly: number;
 }
 
-/** 台本の進み。答えを待っている画面側の道具に当たる。 */
+/** スクリプトの進み。答えを待っている画面側の道具に当たる。 */
 interface Script {
   step?: "kind" | "offers" | "intent" | "application" | "resubmit";
   /** 顧客が答えた受け取り方。 */
@@ -40,7 +40,7 @@ const planName = (offer: Offer | undefined, planId: string) => {
   return `「${plan?.name ?? planId}」（月額の保険料 ${plan?.monthly.toLocaleString("ja-JP") ?? "?"} 円）`;
 };
 
-/** 台本の 1 回分。区切り（画面側の道具で答えを待つか、番が終わる）まで進める。 */
+/** スクリプトの 1 回分。区切り（画面側の道具で答えを待つか、番が終わる）まで進める。 */
 export async function scriptedRun(t: Thread, input: Input, call: typeof callMcp = callMcp): Promise<void> {
   const s = t.data.engine as Script;
   const finish = (text?: string) => {
@@ -91,7 +91,7 @@ export async function scriptedRun(t: Thread, input: Input, call: typeof callMcp 
       }
       const r = await submitSigned(t, call);
       if (r.body?.retryable === true) {
-        // 届かなかった。署名済みの申込書は残してあるので、同じ申込みをもう一度送れる（保険会社のシステムは重ねない。段 D の D1-a3）
+        // 届かなかった。署名済みの申込書は残してあるので、同じ申込みをもう一度送れる（保険会社のシステムは重ねない。フェーズ D の D1-a3）
         t.data.engine = { ...s, step: "resubmit" } satisfies Script;
         return t.frontend("ask_customer", {
           question: "保険会社に、申込みが届きませんでした。署名済みの申込書は残してあります。もう一度送りますか。",

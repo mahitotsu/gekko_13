@@ -27,10 +27,10 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
- * SVID（SSL バンドル svid。spiffe-helper が書くファイル）で mTLS を受け、また呼ぶ（段 D の D1-a2-2）。
+ * SVID（SSL バンドル svid。spiffe-helper が書くファイル）で mTLS を受け、また呼ぶ（フェーズ D の D1-a2-2）。
  * <ul>
- * <li>受け口: Tomcat が相手の証明書を SPIRE のバンドルで確かめる。相手の SPIFFE ID と x5t#S256 は、要求の属性から読む</li>
- * <li>呼ぶ側: SVID には DNS の SAN がないので、名前ではなく、相手の SPIFFE ID を確かめる。確かめは TLS の握手の中で行うので、
+ * <li>エンドポイント: Tomcat が相手の証明書を SPIRE のバンドルで確かめる。相手の SPIFFE ID と x5t#S256 は、要求の属性から読む</li>
+ * <li>呼ぶ側: SVID には DNS の SAN がないので、名前ではなく、相手の SPIFFE ID を確かめる。確かめは TLS のハンドシェイクの中で行うので、
  * 確かめていない相手には、要求（トークン）を送らない。SVID は入れ替わるので、呼ぶたびに今のバンドルで作り、接続を使い回さない</li>
  * </ul>
  */
@@ -79,30 +79,30 @@ final class SpiffeTls {
 	}
 
 	/**
-	 * サービスどうしの呼び出しの待ち（つなぐときと読むとき）。止まったタスクに当たると、Service Connect が別のタスクへつなぎ直す
-	 * （つなぎの失敗を 2 回までリトライする。ECS の資料）。その間にアプリが見切らないよう、長めにとる（段 D の D1-a3。推定の値）。
+	 * サービスどうしの呼び出しの待ち（つなぐときと読むとき）。止まったタスクに当たると、Service Connect が別のタスクへ接続し直す
+	 * （接続の失敗を 2 回までリトライする。ECS の資料）。その間にアプリが見切らないよう、長めにとる（フェーズ D の D1-a3。推定の値）。
 	 */
 	/**
-	 * 1 回の応答の待ち。保険会社のシステムが呼ぶのは、どれも末端（認可サーバー、顧客のアプリ）なので短くし、内側で見切って送り直す。
-	 * 呼ぶ側（事務サービス）は、これより長く待つ（待ちは外側ほど長くする。段 D の D1-a3。2026-11-24 の AWS で、内側と外側が同じ 15 秒だったため、
+	 * 1 回のレスポンスのタイムアウト。保険会社のシステムが呼ぶのは、どれも末端（認可サーバー、顧客のアプリ）なので短くし、内側で見切ってリトライする。
+	 * 呼ぶ側（事務サービス）は、これより長く待つ（タイムアウトは外側ほど長くする。フェーズ D の D1-a3。2026-11-24 の AWS で、内側と外側が同じ 15 秒だったため、
 	 * 内側が待たされると外側が先に切れた）。
 	 */
 	static final Duration INTERNAL_TIMEOUT = Duration.ofSeconds(5);
 
-	/** 握手（TCP と TLS）の待ち。JDK の HttpClient の connectTimeout は、TLS の握手まで含む（JDK 21 で試した。2026-11-24）。 */
+	/** ハンドシェイク（TCP と TLS）の待ち。JDK の HttpClient の connectTimeout は、TLS のハンドシェイクまで含む（JDK 21 で試した。2026-11-24）。 */
 	static final Duration HANDSHAKE_TIMEOUT = Duration.ofSeconds(3);
 
-	/** 送り直す回数の上限（最初の 1 回を含む）。握手の待ちで見切ると、3 回で約 10 秒に収まる。 */
+	/** リトライする回数の上限（最初の 1 回を含む）。ハンドシェイクのタイムアウトで見切ると、3 回で約 10 秒に収まる。 */
 	static final int ATTEMPTS = 3;
 
 	/**
-	 * 握手が終わる前の失敗（まだ何も送っていない）を、回数に依らず送り直す時間の上限（最初から合わせて）。0 台から起こした直後は、相手が
-	 * Service Connect の送り先になるまで、つなぎが握手の前に切られる（段 S。findings 5-36）。2 度届くことはない。
+	 * ハンドシェイクが終わる前の失敗（まだ何も送っていない）を、回数に依らずリトライする時間の上限（最初から合わせて）。0 台から起動した直後は、相手が
+	 * Service Connect の転送先になるまで、接続がハンドシェイクの前に切られる（ステップ S。findings 5-36）。2 度届くことはない。
 	 */
 	static final Duration PRE_TLS_BUDGET = Duration.ofSeconds(10);
 
 	/**
-	 * 握手が終わる前の失敗か。つなげなかった、握手の待ちで見切った、握手の途中で切られた（証明書を確かめて断ったときを除く）。
+	 * ハンドシェイクが終わる前の失敗か。つなげなかった、ハンドシェイクのタイムアウトで見切った、ハンドシェイクの途中で切られた（証明書を確かめて断ったときを除く）。
 	 */
 	static boolean beforeTls(java.io.IOException ex) {
 		if (ex instanceof java.net.http.HttpConnectTimeoutException || ex instanceof java.net.ConnectException) {
@@ -122,11 +122,11 @@ final class SpiffeTls {
 	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SpiffeTls.class);
 
 	/**
-	 * 相手の SPIFFE ID を確かめて呼ぶ RestClient。呼ぶたびに作る。応答が届く前につなぎが切れたら（IOException）か、502、503、504 が返ったら、
-	 * 最大 3 回まで、間を 0.3 秒ずつ延ばして送り直す。握手の待ちは 3 秒、1 回の応答の待ちは timeout。
-	 * Service Connect は TCP の中継なので、止まったタスクへ向かったつなぎは、握手で黙る。握手の待ちで見切ってつなぎ直すと、Service Connect が
-	 * 送り先を選び直す（段 D の D1-a3。2026-11-24 の AWS）。相手の SPIFFE ID が違うときは、
-	 * 送り直さない。送るのは、passkey の公開鍵と連絡先の読み取り（GET）と、顧客のアプリへの直送（2 度届くと、受信箱に同じ通知が 2 つ並ぶが、
+	 * 相手の SPIFFE ID を確かめて呼ぶ RestClient。呼ぶたびに作る。応答が届く前に接続が切れたら（IOException）か、502、503、504 が返ったら、
+	 * 最大 3 回まで、間を 0.3 秒ずつ延ばしてリトライする。ハンドシェイクのタイムアウトは 3 秒、1 回のレスポンスのタイムアウトは timeout。
+	 * Service Connect は TCP のプロキシなので、止まったタスクへ向かった接続は、ハンドシェイクで黙る。ハンドシェイクのタイムアウトで見切って接続し直すと、Service Connect が
+	 * 転送先を選び直す（フェーズ D の D1-a3。2026-11-24 の AWS）。相手の SPIFFE ID が違うときは、
+	 * リトライしない。送るのは、passkey の公開鍵と連絡先の読み取り（GET）と、顧客のアプリへの直送（2 度届くと、受信箱に同じ通知が 2 つ並ぶが、
 	 * 照合は契約の内容で行うので、結果は変わらない）。
 	 */
 	static RestClient client(SslBundles bundles, String expectedId, Duration timeout) {
@@ -148,7 +148,7 @@ final class SpiffeTls {
 					try {
 						org.springframework.http.client.ClientHttpResponse response = execution.execute(request, body);
 						int status = response.getStatusCode().value();
-						// 中継（Service Connect）が送り先に届かなかったときの応答も、送り直す（段 D の D1-a3。2026-11-24 の AWS）
+						// 中継（Service Connect）が転送先に届かなかったときの応答も、リトライする（フェーズ D の D1-a3。2026-11-24 の AWS）
 						if ((status == 502 || status == 503 || status == 504) && i < ATTEMPTS) {
 							logAttempt(request, i, "response", "status " + status, true, t0, started);
 							response.close();
@@ -187,7 +187,7 @@ final class SpiffeTls {
 		}
 	}
 
-	/** 送り直しと時間切れを、段と経過の秒つきで 1 行残す（どの呼び出しの、どの段で待ったかを、あとで読むため）。 */
+	/** リトライと時間切れを、段階と経過の秒つきで 1 行残す（どの呼び出しの、どの段階で待ったかを、あとで読むため）。 */
 	private static void logAttempt(org.springframework.http.HttpRequest request, int attempt, String phase, String error,
 			boolean retried, long t0, long started) {
 		log.info("call_retry: url={} attempt={} phase={} error={} retried={} ms={} totalMs={}",

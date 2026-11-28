@@ -6,7 +6,7 @@ import canonicalize from "canonicalize";
 const b64u = (b: Buffer | Uint8Array) => Buffer.from(b).toString("base64url");
 const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest();
 
-/** JCS（RFC 8785）で正規化した内容の SHA-256。passkey に署名させる challenge（D-1）。 */
+/** JCS（RFC 8785）で正規化した内容の SHA-256。passkey に署名させる challenge。 */
 export function challengeOf(value: unknown): string {
   const c = canonicalize(value);
   if (!c) throw new Error("正規化できない");

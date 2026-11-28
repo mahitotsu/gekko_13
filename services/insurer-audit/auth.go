@@ -1,9 +1,9 @@
 package main
 
-// 監査の担当のログイン（gekko_11 の SecurityConfig。gekko_11 の D-31）。OpenID Connect の認可コードと PKCE を使い、
-// クライアント認証は JWT-SVID（gekko_11 の D-38）。ID トークンは go-oidc で、公開の名前の issuer として確かめる。
+// 監査の担当のログイン（gekko_11 の SecurityConfig）。OpenID Connect の認可コードと PKCE を使い、
+// クライアント認証は JWT-SVID。ID トークンは go-oidc で、公開の名前の issuer として確かめる。
 // 画面と記録は、ID トークンの roles に AUDITOR がある者にだけ見せる。全ての顧客の契約と会話が出るからである。
-// セッションは、2 つのタスクで共有するため、共有のデータベースに置く（段 D の D1-a3。state.go）。Cookie は /audit の下だけに置き、
+// セッションは、2 つのタスクで共有するため、共有のデータベースに置く（フェーズ D の D1-a3。state.go）。Cookie は /audit の下だけに置き、
 // 顧客のアプリのセッションと分ける。
 
 import (
@@ -66,7 +66,7 @@ type Auth struct {
 	store    stateStore
 }
 
-// NewAuth は、ログインサーバーの受け口を 1 つずつ決める。公開の名前と、取りに行く先が違うことがあるので、発見の文書は使わない。
+// NewAuth は、ログインサーバーのエンドポイントを 1 つずつ決める。公開の名前と、取りに行く先が違うことがあるので、発見の文書は使わない。
 // store は、セッションとログインの途中の情報の置き場所（state.go）。
 func NewAuth(ctx context.Context, cfg AuthConfig, store stateStore) *Auth {
 	path := mustURL(cfg.Issuer).Path
@@ -186,7 +186,7 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// Logout は、セッションを消し、ログインサーバーのログインも終わらせる（gekko_11 の D-33）。
+// Logout は、セッションを消し、ログインサーバーのログインも終わらせる。
 // 残ると、次に開いたときに、前の人のまま通ってしまう。
 func (a *Auth) Logout(w http.ResponseWriter, r *http.Request) {
 	hint := ""

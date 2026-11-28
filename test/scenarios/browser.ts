@@ -1,6 +1,6 @@
 // 画面のシナリオ（ui8.test.ts、ui24.test.ts）が共通に使う、ブラウザの顧客の操作。gekko_11 の test/ui/browser.ts を縮めて写した。
 // ブラウザは scripts/ui-flow.ts と同じ Docker の Playwright（BROWSER_WS）で、ログインと passkey の登録も同じ手順で行う。
-// 乗っ取られた営業 AI エージェントの返答は、ブラウザに届く手前で書き換えて作る（gekko_11 の D-28）。
+// 乗っ取られた営業 AI エージェントの返答は、ブラウザに届く手前で書き換えて作る。
 import { chromium, type Browser, type Page, type Route } from "playwright-core";
 import { afterAll } from "vitest";
 import { parseSse } from "./sse.ts";

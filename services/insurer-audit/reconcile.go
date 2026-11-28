@@ -1,8 +1,8 @@
 package main
 
 // 契約ごとに、保険会社のシステムの記録（自己申告）を、第三者の記録（認可サーバーの交換の記録、事務サービスのツールの記録）と
-// 突き合わせ、食い違いを示す（gekko_11 の D-17、G25）。gekko_11 の Reconciler.java を、判定と文言を変えずに写した。
-//   - 書いた者は、記録の中の欄ではなく、記録の集約が付ける印で決める。合わない記録は受け付けず、食い違いとして示す（gekko_11 の D-32）
+// 突き合わせ、食い違いを示す（G25）。gekko_11 の Reconciler.java を、判定と文言を変えずに写した。
+//   - 書いた者は、記録の中の欄ではなく、記録の集約が付ける印で決める。合わない記録は受け付けず、食い違いとして示す
 //   - 申込みの中身の根拠は、事務サービスが算出したハッシュである。会話の記録は営業 AI エージェントの自己申告なので、
 //     食い違いに気付くためだけに比べる
 
@@ -529,7 +529,7 @@ func issuedWith(sn *seenSet, jti string) (*Entry, error) {
 }
 
 // submitted は、事務サービスの submit_application の記録。契約を作ったトークンの連鎖の B（chainB）と同じトークンのものを選ぶ。
-// 窓口が提出を送り直すと（段 D の D1-a3。返事が届かなかった提出を、同じ申込みで送り直す）、記録が複数になり、契約の番号は、
+// 窓口が提出をリトライすると（フェーズ D の D1-a3。返事が届かなかった提出を、同じ申込みでリトライする）、記録が複数になり、契約の番号は、
 // 受け付け済みと返された 2 度目の記録にも付くためである。なければ、契約の番号が合うもの、それもなければ通ったものの最後を選ぶ。
 func submitted(byNonce []Entry, nonce, contractID string, chainB any) *Entry {
 	var tools []Entry
@@ -651,7 +651,7 @@ func chainText(chain []Entry, missing string) string {
 	return strings.Join(parts, " ← ")
 }
 
-// hash は、JCS（RFC 8785）で正規化した内容の SHA-256 の base64url。事務サービスと保険会社のシステムと同じ算出（gekko_11 の D-32）。
+// hash は、JCS（RFC 8785）で正規化した内容の SHA-256 の base64url。事務サービスと保険会社のシステムと同じ算出。
 func hash(v any) any {
 	if v == nil {
 		return nil

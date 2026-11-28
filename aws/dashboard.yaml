@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# gekko13 の検証を観察するダッシュボード（段 D の D1-a3。docs/design-decisions.md の判断 57）。
+# gekko13 の検証を観察するダッシュボード（フェーズ D の D1-a3。docs/knowledge/decisions/57.md）。
 # 無料枠（3 つまで、1 つにメトリクス 50 まで）に収めるため、メトリクスの参照は 30 個にし、タスクの数は ECS の標準のメトリクス（LiveTaskCount）で見る
 # （Container Insights は使わない）。ログの集計（Logs Insights）は、開いて読み込むたびに、読んだ量の料金がかかる（無料枠は月 5 GB）。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、見出しは英語で書く（docs/findings.md の 2-1）。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、見出しは英語で書く（docs/knowledge/findings/2-1.md）。
 Description: >-
   gekko13 observation dashboard: hosts, tasks per service, Aurora capacity, the entry relay and CloudFront,
   and the main-flow events from the task logs. Metric references stay within the free tier (30).

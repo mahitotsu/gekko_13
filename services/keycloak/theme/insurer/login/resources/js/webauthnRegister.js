@@ -1,5 +1,5 @@
 // Keycloak 26.8.1 の theme/base/login/resources/js/webauthnRegister.js（Apache License 2.0）を写し、
-// 登録した passkey の名前の付け方（returnSuccess の中と environmentName）だけを替えた（gekko_11 の D-42、D-43）。版を上げるときは、元のファイルと比べ直す。
+// 登録した passkey の名前の付け方（returnSuccess の中と environmentName）だけを替えた。版を上げるときは、元のファイルと比べ直す。
 import { base64url } from "rfc4648";
 
 export async function registerByWebAuthn(input) {
@@ -141,7 +141,7 @@ function returnSuccess(result, initLabel, initLabelPrompt) {
     }
 
     // 名前を prompt() で尋ねない。prompt() を使えないブラウザ（VS Code に内蔵されたブラウザなど）では、登録が失敗するため。
-    // 一覧で、使えなくなった端末の passkey を見分けられるよう、作った環境と日時を名前にする。日時を入れると、同じ名前の拒否も避けられる（gekko_11 の F-G92、D-43）
+    // 一覧で、使えなくなった端末の passkey を見分けられるよう、作った環境と日時を名前にする。日時を入れると、同じ名前の拒否も避けられる
     const environment = environmentName();
     document.getElementById("authenticatorLabel").value = `${environment ? `${environment}で作成` : initLabel}（${new Date().toLocaleString("ja-JP")}）`;
 

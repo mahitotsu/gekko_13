@@ -6,7 +6,7 @@ import { reconcile } from "../src/reconcile.ts";
 const notice = { customer: "alice", contract: { contractId: "C-1", nonce: "n-1" } };
 const id = (svc: string) => `spiffe://gekko13.internal/svc/${svc}`;
 
-describe("画面の CSP（gekko_11 の G32）", () => {
+describe("画面の CSP（防御 G32）", () => {
   it("スクリプトとスタイルは配信元だけで、つなぐ先は自分の配信元（BFF）だけである", () => {
     Object.assign(process.env, { AGENT_ORIGIN: "http://agent.test", AUTH_ORIGIN: "http://auth.test", ISSUER: "http://login.test/realms/insurer" });
     const policy = contentSecurityPolicy();
@@ -18,9 +18,9 @@ describe("画面の CSP（gekko_11 の G32）", () => {
   });
 });
 
-describe("直送の受け口", () => {
+describe("直送のエンドポイント", () => {
   it("保険会社のシステムからの通知だけを受ける", async () => {
-    // mTLS の層が確かめた相手の SPIFFE ID を、ヘッダーで渡して受け口を呼ぶ（TLS の層は spiffe-tls の試験で確かめる）
+    // mTLS の層が確かめた相手の SPIFFE ID を、ヘッダーで渡してエンドポイントを呼ぶ（TLS の層は spiffe-tls のテストで確かめる）
     const server = createServer((req, res) => void handleNotice(req, res, String(req.headers["x-peer"] ?? "")));
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as { port: number }).port;
@@ -35,7 +35,7 @@ describe("直送の受け口", () => {
     expect(await (await app.request(`/api/inbox/${inbox}`)).json()).toEqual([notice]);
     // 番号を知らなければ、読めない
     expect(await (await app.request("/api/inbox/Zbcdefghijklmnopqrstuv")).json()).toEqual([]);
-    // 画面の受け口（平文の HTTP）では、通知を受けない
+    // 画面のエンドポイント（平文の HTTP）では、通知を受けない
     expect((await app.request(`/notices/${inbox}`, { method: "POST", body: "{}" })).status).toBe(404);
     server.close();
   });

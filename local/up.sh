@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ローカルで、ECS on EC2 の 1 台の構成を docker run で模す（段 D の D1-a2）。秘密と SVID は local/run/ に置く（git に入れない）。
+# ローカルで、ECS on EC2 の 1 台の構成を docker run で模す（フェーズ D の D1-a2）。秘密と SVID は local/run/ に置く（git に入れない）。
 # - SVID を使うサービスは、ECS のタスクと同じく「app」と「svid-helper（spiffe-helper）」の 2 つのコンテナにする。
 # - 各コンテナには、ECS のエージェントが付けるのと同じ名前のラベルを付ける。SPIRE の登録はこのラベルで選ぶ。
 # - SVID は svid-helper がホストのディレクトリに書き、app は読むだけにする。app は agent のソケットを持たない。
@@ -8,16 +8,16 @@
 # 手順: PostgreSQL → SPIRE の server → バンドルと join token → 登録 → agent → サービス → 入口。
 # 使い方: local/up.sh（全部を立てる）。local/up.sh <サービス>...（立っている環境で、そのサービスのイメージを作り直して入れ替える。
 #   サービスは keycloak、auth、customer-app、sales-agent、insurer-mcp、insurer-backend、insurer-audit、entry、otel）
-#   local/up.sh probes（段 D の D1-b の確かめの役を立てる。役ごとに、svid-helper と、node のコンテナを置く。乗っ取られた複製は、
-#   本物と同じラベルで同じ SVID を受け取る。攻撃者、運用の担当、監査の役は、検証用の SPIFFE ID を登録する。試験は test/scenarios）
+#   local/up.sh probes（フェーズ D の D1-b のプローブを立てる。役ごとに、svid-helper と、node のコンテナを置く。乗っ取られたレプリカは、
+#   本物と同じラベルで同じ SVID を受け取る。攻撃者、運用の担当、監査の役は、検証用の SPIFFE ID を登録する。テストは test/scenarios）
 #   local/up.sh agent（SPIRE の agent を立て直す。機械が眠ったあと、agent は使い切った join token で server につなげず、SVID が古くなる。
 #   findings 4 章）。バンドルと join token を新しくして agent を作り直し、各サービスの svid-helper を再起動する
-#   主の流れの 5 つのサービスは、AWS と同じく 2 つずつ立てる。GEKKO13_LOCAL_REPLICAS で数を変える（段 D の D1-a3）。
-#   手元の確かめだけで使う切り方: GEKKO13_FAULT_CUT_STREAM=1（営業 AI エージェントが、回の途中でつなぎを切る）、
+#   メインフローの 5 つのサービスは、AWS と同じく 2 つずつ立てる。GEKKO13_LOCAL_REPLICAS で数を変える（フェーズ D の D1-a3）。
+#   手元の確かめだけで使う切り方: GEKKO13_FAULT_CUT_STREAM=1（営業 AI エージェントが、回の途中で接続を切る）、
 #   GEKKO13_FAULT_DROP_SUBMIT_REPLY=1（事務サービスが、最初の提出の返事を捨てる）。
-#   GEKKO13_ENGINE=claude で、営業 AI エージェントを本物の Claude にする（段 C）。トークンは local/run/claude-oauth-token（持ち主が置く）を、
-#   読み取りだけでマウントし、環境変数には出さない。既定は台本（scripted）。
-#   GEKKO13_TRACING=1 で、collector（標準出力に書く）を立て、各サービスの計装を入れる（段 T）。
+#   GEKKO13_ENGINE=claude で、営業 AI エージェントを本物の Claude にする（フェーズ C）。トークンは local/run/claude-oauth-token（持ち主が置く）を、
+#   読み取りだけでマウントし、環境変数には出さない。既定はスクリプト（scripted）。
+#   GEKKO13_TRACING=1 で、collector（標準出力に書く）を立て、各サービスの計装を入れる（ステップ T）。
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE=$(pwd)
@@ -45,8 +45,8 @@ SERVICES=(auth customer-app sales-agent insurer-mcp insurer-backend insurer-audi
 mkdir -p run/bundle run/helper
 for s in "${SERVICES[@]}"; do mkdir -p "run/svid/$s"; done
 
-# 共有の保存先（段 D の D1-a1）の、管理者とサービスごとのパスワード。AWS では Aurora、ここでは PostgreSQL のコンテナ
-# 足りない値だけを足す（D1-a3 で、主の流れのサービスの分を足した。前からある run/db.env も使い続けられる）
+# 共有の保存先（フェーズ D の D1-a1）の、管理者とサービスごとのパスワード。AWS では Aurora、ここでは PostgreSQL のコンテナ
+# 足りない値だけを足す（D1-a3 で、メインフローのサービスの分を足した。前からある run/db.env も使い続けられる）
 touch run/db.env
 for k in DB_ADMIN DB_SPIRE DB_KEYCLOAK DB_AUTH DB_BACKEND DB_CUSTOMER_APP DB_SALES_AGENT DB_AUDIT; do
   grep -q "^$k=" run/db.env || printf '%s=%s\n' "$k" "$(openssl rand -hex 16)" >> run/db.env
@@ -57,11 +57,11 @@ grep -q "^STATE_KEY=" run/db.env || printf 'STATE_KEY=%s\n' "$(openssl rand -hex
 grep -q "^AGENT_STATE_KEY=" run/db.env || printf 'AGENT_STATE_KEY=%s\n' "$(openssl rand -hex 32)" >> run/db.env
 # shellcheck disable=SC1091
 . run/db.env
-# 保険会社のシステムの提示の鍵（段 D の D1-a3）。AWS と同じく、秘密鍵と公開鍵の PEM を並べ、複数のコンテナが同じ鍵を使う
+# 保険会社のシステムの提示の鍵（フェーズ D の D1-a3）。AWS と同じく、秘密鍵と公開鍵の PEM を並べ、複数のコンテナが同じ鍵を使う
 if [ ! -f run/offer-key.pem ]; then
   (umask 077 && k=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256) && { printf '%s\n' "$k"; printf '%s\n' "$k" | openssl pkey -pubout; } > run/offer-key.pem)
 fi
-# SPIRE の bundle endpoint の TLS の証明書（gekko_11 の D-38）。SVID とは関係のない、使い捨ての自己署名の証明書。
+# SPIRE の bundle endpoint の TLS の証明書。SVID とは関係のない、使い捨ての自己署名の証明書。
 # ログインサーバーは、この証明書を信じて、JWT-SVID を確かめる公開鍵を取る
 if [ ! -f run/bundle-endpoint/tls.crt ]; then
   mkdir -p run/bundle-endpoint
@@ -84,12 +84,12 @@ build_backend() {
   docker buildx build -q --load --build-context vectors=../packages/token-guard/vectors -t "$BACKEND_IMAGE" ../services/insurer-backend >/dev/null
 }
 run() { docker run -d --restart unless-stopped --network "$NET" --label gekko13=1 "$@" >/dev/null; }
-# 主の流れのサービスの数（段 D の D1-a3。AWS と同じく既定は 2）。2 つ目は gekko13-<サービス>-2 で、同じネットワークの別名で立てる。
+# メインフローのサービスの数（フェーズ D の D1-a3。AWS と同じく既定は 2）。2 つ目は gekko13-<サービス>-2 で、同じネットワークの別名で立てる。
 # docker の DNS は、別名の宛先を両方返すので、呼ぶ側は、どちらかに当たる。SVID の helper は 1 つで、両方が同じ SVID を読む
 REPLICAS=${GEKKO13_LOCAL_REPLICAS:-2}
 REPLICATED=" customer-app sales-agent insurer-mcp insurer-backend insurer-audit "
 R=
-# start_<サービス> を、主の流れのサービスなら REPLICAS の数だけ回す
+# start_<サービス> を、メインフローのサービスなら REPLICAS の数だけ回す
 start() {
   local s=$1 i
   if [[ $REPLICATED == *" $s "* ]]; then
@@ -119,7 +119,7 @@ helper() {
 }
 app_labels() { echo --label "com.amazonaws.ecs.task-definition-family=gekko13-$1" --label "com.amazonaws.ecs.container-name=app"; }
 
-# ログインサーバー（Keycloak と gekko_11 の拡張）。保存先は PostgreSQL。レルムの ${…} は、取り込みのときに環境変数で置き換わる
+# ログインサーバー（Keycloak と gekko_11 の拡張）。保存先は PostgreSQL。レルムの ${…} は、インポートのときに環境変数で置き換わる
 start_keycloak() {
   # ECS と同じ名前のラベルを付ける（監査サービスが、A の発行の記録の書き手を、このラベルで決める）
   # shellcheck disable=SC2046
@@ -133,7 +133,7 @@ start_keycloak() {
     -p 127.0.0.1:18180:8080 "$KEYCLOAK_IMAGE"
 }
 
-# 認可サーバー。メモリを 512 MB に絞って動かす（段 C の C-3 の見当にする）
+# 認可サーバー。メモリを 512 MB に絞って動かす（フェーズ C の C-3 の見当にする）
 start_auth() {
   # shellcheck disable=SC2046
   run --name gekko13-auth --network-alias auth --memory 512m $(app_labels auth) $(trace auth java) \
@@ -156,7 +156,7 @@ start_customer_app() {
     "$IMAGE"
 }
 
-# 営業 AI エージェントのエンジン（段 C）。claude なら、トークンのファイルを読み取りだけでマウントする
+# 営業 AI エージェントのエンジン（フェーズ C）。claude なら、トークンのファイルを読み取りだけでマウントする
 engine() {
   [ "${GEKKO13_ENGINE:-scripted}" = claude ] || return 0
   [ -s "$HERE/run/claude-oauth-token" ] || { echo "local/run/claude-oauth-token がない（claude setup-token で作って置く）" >&2; exit 1; }
@@ -164,7 +164,7 @@ engine() {
     -v "$HERE/run/claude-oauth-token:/run/secrets/claude-oauth-token:ro"
 }
 
-# 営業 AI エージェント（既定は台本）。受け口は SVID の mTLS（8443）で、顧客のアプリの BFF だけが呼ぶ
+# 営業 AI エージェント（既定はスクリプト）。エンドポイントは SVID の mTLS（8443）で、顧客のアプリの BFF だけが呼ぶ
 start_sales_agent() {
   # shellcheck disable=SC2046
   run --name "gekko13-sales-agent$R" --network-alias sales-agent $(app_labels sales-agent) $(trace sales-agent node) \
@@ -176,7 +176,7 @@ start_sales_agent() {
     "$AGENT_IMAGE"
 }
 
-# 事務サービス（Python）。受け口は SVID の mTLS（9443）で、営業 AI エージェントだけが呼ぶ。svid-helper と同じホストの利用者で読む
+# 事務サービス（Python）。エンドポイントは SVID の mTLS（9443）で、営業 AI エージェントだけが呼ぶ。svid-helper と同じホストの利用者で読む
 start_insurer_mcp() {
   # shellcheck disable=SC2046
   run --name "gekko13-insurer-mcp$R" --network-alias insurer-mcp --user "$(id -u):$(id -g)" $(app_labels insurer-mcp) $(trace insurer-mcp) \
@@ -186,7 +186,7 @@ start_insurer_mcp() {
     "$MCP_IMAGE"
 }
 
-# 保険会社のシステム（Java）。受け口は SVID の mTLS（9443）。直送は、顧客のアプリの 9443 へ送る
+# 保険会社のシステム（Java）。エンドポイントは SVID の mTLS（9443）。直送は、顧客のアプリの 9443 へ送る
 start_insurer_backend() {
   # shellcheck disable=SC2046
   run --name "gekko13-insurer-backend$R" --network-alias insurer-backend --memory 512m $(app_labels insurer-backend) $(trace insurer-backend java) \
@@ -212,7 +212,7 @@ start_insurer_audit() {
     "$AUDIT_IMAGE"
 }
 
-# 入口のリバースプロキシ（AWS では Lambda の Web Functions）。同じコードを、送り先を固定して動かす
+# 入口のリバースプロキシ（AWS では Lambda の Web Functions）。同じコードを、転送先を固定して動かす
 start_entry() {
   run --name gekko13-entry \
     $([ "${GEKKO13_TRACING:-}" = 1 ] && printf "%s " -e TRACE_SERVICE=otel-collector) -e AWS_LAMBDA_HTTP_ENDPOINT=0.0.0.0:3000 -e ROUTES=/login=keycloak,/audit=insurer-audit,/=customer-app -e "PUBLIC_ORIGIN=$ORIGIN" \
@@ -221,7 +221,7 @@ start_entry() {
     node:24-alpine node /app/src/main.ts
 }
 
-# トレース（段 T）。AWS と同じく、入れたときだけ環境変数を渡す。collector は、ADOT をダイジェストで固定する
+# トレース（ステップ T）。AWS と同じく、入れたときだけ環境変数を渡す。collector は、ADOT をダイジェストで固定する
 OTEL_IMAGE=public.ecr.aws/aws-observability/aws-otel-collector@sha256:955e240b27d7fd3c7995fd937db4b963975948eb553f656d8c37a564e5b5e07d
 start_otel() {
   run --name gekko13-otel --network-alias otel --network-alias otel-collector --memory 128m -v "$HERE/otel/collector.yaml:/etc/otel/collector.yaml:ro" \
@@ -264,7 +264,7 @@ restart_agent() {
   return 1
 }
 
-# 段 D の D1-b の確かめの役。役の名前、SVID を受け取るファミリー、自分のクライアント ID（client_credentials と交換に使う）、JWT-SVID の要否
+# フェーズ D の D1-b のプローブ。役の名前、SVID を受け取るファミリー、自分のクライアント ID（client_credentials と交換に使う）、JWT-SVID の要否
 PROBES=(
   "customer-app customer-app customer-app jwt"
   "sales-agent sales-agent sales-agent -"
@@ -275,7 +275,7 @@ PROBES=(
 )
 start_probes() {
   local spec role family self jwt aud
-  # 検証用の SPIFFE ID（攻撃者、運用の担当、監査の役）。乗っ取られた複製は、本物の登録をそのまま使う
+  # 検証用の SPIFFE ID（攻撃者、運用の担当、監査の役）。乗っ取られたレプリカは、本物の登録をそのまま使う
   for family in intruder operator auditor; do
     srv entry show -spiffeID "spiffe://$TD/svc/$family" 2>/dev/null | grep -q "Entry ID" ||
       srv entry create -parentID "$NODE_ID" -spiffeID "spiffe://$TD/svc/$family" -x509SVIDTTL "$SVID_TTL" \

@@ -47,7 +47,7 @@ class TestBackendConfig {
 	/** 届いた直送の宛先。 */
 	static final List<String> DELIVERED = new CopyOnWriteArrayList<>();
 
-	/** 顧客のアプリの直送の受け口の代わり。FAIL_NEXT の回数だけ、つなげない（例外）。 */
+	/** 顧客のアプリの直送のエンドポイントの代わり。FAIL_NEXT の回数だけ、つなげない（例外）。 */
 	@Bean
 	@Primary
 	Courier testCourier() {
@@ -60,7 +60,7 @@ class TestBackendConfig {
 		};
 	}
 
-	/** 書いた通知をすぐ送る処理は、試験では、その場で動かす（試験どうしで、裏の送りが混ざらない）。 */
+	/** 書いた通知をすぐ送る処理は、テストでは、その場で動かす（テストどうしで、裏の送りが混ざらない）。 */
 	@Bean
 	@Primary
 	java.util.concurrent.Executor testNoticeKick() {

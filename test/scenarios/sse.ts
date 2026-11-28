@@ -1,4 +1,4 @@
-// 試験の補助は、相手の JSON を形を決めずに扱う（gekko_11 と同じ）
+// テストの補助は、相手の JSON を形を決めずに扱う（gekko_11 と同じ）
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // AG-UI の SSE の本文を、イベントの列にする（テストの観察と書き換えで使う）。
 import type { BaseEvent } from "@ag-ui/core";

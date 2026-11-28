@@ -1,7 +1,7 @@
-"""SVID（spiffe-helper が書くファイル）で、mTLS を受け、また呼ぶ（段 D の D1-a2-2）。
+"""SVID（spiffe-helper が書くファイル）で、mTLS を受け、また呼ぶ（フェーズ D の D1-a2-2）。
 
-- 受け口: uvicorn の TLS で、相手の証明書を必ず求める。uvicorn は相手の証明書を ASGI に渡さないので、接続ができたときに
-  相手の証明書（DER）を、相手のアドレスをキーに控える（PeerCertProtocol）。受け口は scope["client"] でそれを引く。
+- エンドポイント: uvicorn の TLS で、相手の証明書を必ず求める。uvicorn は相手の証明書を ASGI に渡さないので、接続ができたときに
+  相手の証明書（DER）を、相手のアドレスをキーに控える（PeerCertProtocol）。エンドポイントは scope["client"] でそれを引く。
 - 入れ替え: spiffe-helper はファイルを書き換えて入れ替える。同じ SSLContext に読み直させる（新しい接続から効く）。
 - 呼ぶ側: 相手の SPIFFE ID を確かめる。SVID には DNS の SAN がないので、名前ではなく SPIFFE ID で確かめる。
 """
@@ -61,7 +61,7 @@ def x5t_s256(der: bytes) -> str:
 
 
 class SvidSource:
-    """SVID のファイルを読み、受け口と呼ぶ側の SSLContext に読み直させる。"""
+    """SVID のファイルを読み、エンドポイントと呼ぶ側の SSLContext に読み直させる。"""
 
     def __init__(self, directory: str):
         self.cert = os.path.join(directory, "svid.pem")
@@ -101,7 +101,7 @@ class SvidSource:
 
     def pinned_client_context(self) -> ssl.SSLContext:
         """呼ぶ側の SSLContext を、いまの SVID で作る。入れ替わっても読み直さない（1 回の呼び出しの間、同じ証明書を使い続けるため）。
-        交換で受け取るトークンは、そのときの証明書に結ばれるので、交換と次の呼び出しで証明書が食い違うと断られる（段 D の D1-a3）。"""
+        交換で受け取るトークンは、そのときの証明書に結ばれるので、交換と次の呼び出しで証明書が食い違うと断られる（フェーズ D の D1-a3）。"""
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_3
         ctx.check_hostname = False
@@ -133,11 +133,11 @@ class Refused(Exception):
 
 
 class BeforeTls(ConnectionError):
-    """TLS の握手が終わる前に、つなぎが切れた。まだ何も送っていないので、送り直してよい（段 S）。"""
+    """TLS のハンドシェイクが終わる前に、接続が切れた。まだ何も送っていないので、リトライしてよい（ステップ S）。"""
 
 
 class HandshakeTimeout(TimeoutError):
-    """握手（TCP と TLS）が、握手の待ちのうちに終わらなかった。まだ何も送っていないので、送り直してよい。"""
+    """ハンドシェイク（TCP と TLS）が、ハンドシェイクのタイムアウトのうちに終わらなかった。まだ何も送っていないので、リトライしてよい。"""
 
 
 def _log_attempt(**o: Any) -> None:
@@ -150,15 +150,15 @@ def _log_attempt(**o: Any) -> None:
 async def mtls_request(ctx: ssl.SSLContext, method: str, url: str, expected_id: str,
                        headers: dict[str, str] | None = None, body: bytes = b"", timeout: float = 5,
                        attempts: int = 6, handshake_timeout: float = 3, pre_tls_budget: float = 10) -> tuple[int, bytes]:
-    """_mtls_once を呼び、まだ応答を受け取っていない失敗なら、最大 attempts 回まで、間を 0.3 秒ずつ延ばして送り直す（段 D の D1-a3）。
-    送り直すのは、握手の前の時間切れ（HandshakeTimeout。まだ何も送っていない）と、応答が届く前につなぎが切れたとき（ConnectionError、
-    ssl.SSLError、途中で切れた読み取り）である。Service Connect は TCP の中継なので、止まったタスクへ向かったつなぎは、握手で黙る。
-    つなぎ直すと、Service Connect が送り先を選び直す。相手の SPIFFE ID が違う（Refused）と、握手のあとの時間切れは、送り直さない。
-    待ちは、握手の待ち（handshake_timeout）と、1 回の応答の待ち（timeout）に分ける。呼ぶ側は、外側の待ちより短い値を渡す
-    （待ちは外側ほど長くする。2026-11-24 の AWS で、内側と外側が同じ 15 秒だったため、内側が待たされると外側が先に切れた）。
-    送り直しは、段（握手か、応答か）と経過の秒つきで、1 行ずつログに出す。
-    握手が終わる前の失敗（HandshakeTimeout、BeforeTls。まだ何も送っていない）は、回数に依らず、最初から合わせて pre_tls_budget 秒まで送り直す
-    （段 S。0 台から起こした直後は、相手が Service Connect の送り先になるまで、つなぎが握手の前に切られる。findings 5-36）。"""
+    """_mtls_once を呼び、まだ応答を受け取っていない失敗なら、最大 attempts 回まで、間を 0.3 秒ずつ延ばしてリトライする（フェーズ D の D1-a3）。
+    リトライするのは、ハンドシェイクの前の時間切れ（HandshakeTimeout。まだ何も送っていない）と、応答が届く前に接続が切れたとき（ConnectionError、
+    ssl.SSLError、途中で切れた読み取り）である。Service Connect は TCP のプロキシなので、止まったタスクへ向かった接続は、ハンドシェイクで黙る。
+    接続し直すと、Service Connect が転送先を選び直す。相手の SPIFFE ID が違う（Refused）と、ハンドシェイクのあとの時間切れは、リトライしない。
+    待ちは、ハンドシェイクのタイムアウト（handshake_timeout）と、1 回のレスポンスのタイムアウト（timeout）に分ける。呼ぶ側は、外側の待ちより短い値を渡す
+    （タイムアウトは外側ほど長くする。2026-11-24 の AWS で、内側と外側が同じ 15 秒だったため、内側が待たされると外側が先に切れた）。
+    リトライは、段階（ハンドシェイクか、レスポンスか）と経過の秒つきで、1 行ずつログに出す。
+    ハンドシェイクが終わる前の失敗（HandshakeTimeout、BeforeTls。まだ何も送っていない）は、回数に依らず、最初から合わせて pre_tls_budget 秒までリトライする
+    （ステップ S。0 台から起動した直後は、相手が Service Connect の転送先になるまで、接続がハンドシェイクの前に切られる。findings 5-36）。"""
     import asyncio
     import time as _time
 
@@ -195,9 +195,9 @@ async def mtls_request(ctx: ssl.SSLContext, method: str, url: str, expected_id: 
 async def _mtls_once(ctx: ssl.SSLContext, method: str, url: str, expected_id: str,
                      headers: dict[str, str] | None = None, body: bytes = b"", timeout: float = 5,
                      handshake_timeout: float = 3) -> tuple[int, bytes]:
-    """SVID の mTLS で 1 回呼ぶ（HTTP/1.1、Connection: close）。握手のあと、相手の SPIFFE ID を確かめてから、要求を送る。
+    """SVID の mTLS で 1 回呼ぶ（HTTP/1.1、Connection: close）。ハンドシェイクのあと、相手の SPIFFE ID を確かめてから、要求を送る。
     トークンを、確かめていない相手に送らないため。接続は使い回さない（入れ替わる前の証明書で示し続けないため）。
-    握手は handshake_timeout、応答は timeout まで待つ。"""
+    ハンドシェイクは handshake_timeout、応答は timeout まで待つ。"""
     import asyncio
     from urllib.parse import urlsplit
 

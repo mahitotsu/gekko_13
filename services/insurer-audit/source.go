@@ -1,6 +1,6 @@
 package main
 
-// 記録の出どころ（段 D の D1-a2-3。gekko_11 の ClusterRecords は Loki から読んだ）。
+// 記録の出どころ（フェーズ D の D1-a2-3。gekko_11 の ClusterRecords は Loki から読んだ）。
 //   - AWS: CloudWatch Logs のロググループを、文字列で探す（FilterLogEvents）。書いた者は、ログストリームの名前
 //     （<ファミリーの接頭辞>/<コンテナ名>/<タスク>）で決める。タスクのロールで読む。デュアルスタックの名前で呼ぶ（IPv6 だけの基盤）。
 //   - 手元: docker のソケットから、ラベル gekko13=1 のコンテナのログを読む。書いた者は、ECS と同じ名前のラベル
@@ -55,7 +55,7 @@ type Records struct {
 // Snapshot は、1 つの要求の間だけ使う出どころを返す。監査の記録は、最初に 1 回だけまとめて読み、その中で探す。
 // CloudWatch Logs を探すたびに呼ぶと、一覧の画面（契約ごとに何度も探す）が、入口のリバースプロキシの待ちの上限を超えた
 // （gekko_11 の Loki は速かったので、探すたびに読んでいた）。
-// ctx は、受けた要求の文脈。トレースをつなぎ、要求が切れたら読むのもやめる。
+// ctx は、受けた要求の文脈。トレースを接続、要求が切れたら読むのもやめる。
 func (r Records) Snapshot(ctx context.Context) Source { return &snapshot{ctx: ctx, records: r} }
 
 type snapshot struct {

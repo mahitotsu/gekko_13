@@ -166,7 +166,7 @@ abstract class AuthTestSupport {
 		return request;
 	}
 
-	/** passkey の受け口へ示す proof。 */
+	/** passkey のエンドポイントへ示す proof。 */
 	static String dpopProof(ECKey key, String method, String uri, String token) throws Exception {
 		SignedJWT proof = new SignedJWT(
 				new JWSHeader.Builder(JWSAlgorithm.ES256).type(new JOSEObjectType("dpop+jwt"))

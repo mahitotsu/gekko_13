@@ -1,4 +1,4 @@
-// token-guard が確かめた主張。gekko_11 では Envoy がヘッダー（x-auth-claims）で渡した。gekko_13 では受け口（main.ts）が確かめて、要求に付ける。
+// token-guard が確かめた主張。gekko_11 では Envoy がヘッダー（x-auth-claims）で渡した。gekko_13 ではエンドポイント（main.ts）が確かめて、要求に付ける。
 // 会話（Thread）には、gekko_11 と同じく、主張を base64url の JSON で持たせる。
 export interface Terms {
   type: string;
@@ -17,7 +17,7 @@ export function claimsOf(header: string | undefined): Claims {
   return (JSON.parse(Buffer.from(header, "base64url").toString()) as { claims: Claims }).claims;
 }
 
-/** 受け口で確かめたトークンと主張。 */
+/** エンドポイントで確かめたトークンと主張。 */
 export interface Verified {
   token: string;
   claims: Record<string, unknown>;

@@ -1,4 +1,4 @@
-# 手元の collector（段 T）。受け口と、URL のクエリを含む属性を消す処理は、AWS（aws/ecs.yaml）とそろえる。出し先だけが違い、標準出力に書く。
+# 手元の collector（ステップ T）。エンドポイントと、URL のクエリを含む属性を消す処理は、AWS（aws/ecs.yaml）とそろえる。出し先だけが違い、標準出力に書く。
 receivers:
   otlp: { protocols: { http: { endpoint: 0.0.0.0:4318 } } }
 processors:

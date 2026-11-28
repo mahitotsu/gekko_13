@@ -1,7 +1,7 @@
-// 会話（AG-UI の thread）ごとの状態と、AG-UI のイベントの列（gekko_11 の D-29）。Claude と台本の両方が、これを通して顧客とやりとりする。
+// 会話（AG-UI の thread）ごとの状態と、AG-UI のイベントの列。Claude とスクリプトの両方が、これを通して顧客とやりとりする。
 // 画面側の道具（顧客への質問と書類の提示）を呼ぶと、イベントを出してその回を区切る。顧客の答えは、次の回の tool message で届く。
-// 会話の中身（ThreadData）は、区切りごとに共有のデータベースに書き、次の回は、どのタスクでも続けられる（段 D の D1-a3。判断 55）。
-// 書類の識別子と署名の値は、LLM ではなく、ここが直前の提示と画面の回答から入れる（gekko_11 の D-27）。
+// 会話の中身（ThreadData）は、区切りごとに共有のデータベースに書き、次の回は、どのタスクでも続けられる（フェーズ D の D1-a3。判断 55）。
+// 書類の識別子と署名の値は、LLM ではなく、ここが直前の提示と画面の回答から入れる。
 import { createHash, randomUUID } from "node:crypto";
 import canonicalize from "canonicalize";
 import { EventType, type BaseEvent } from "@ag-ui/core";
@@ -12,7 +12,7 @@ import type { Plan } from "./scripted.ts";
 export const FRONTEND_TOOLS = ["ask_customer", "present_offers", "present_intent", "present_application"] as const;
 export type FrontendTool = (typeof FRONTEND_TOOLS)[number];
 
-/** 会話の記録で伏せる欄。トークン、署名の値、提示の JWS は残さない（gekko_11 の D-32）。 */
+/** 会話の記録で伏せる欄。トークン、署名の値、提示の JWS は残さない。 */
 const SECRET_KEYS = new Set(["assertion", "intentAssertion", "intent_assertion", "signature", "intentSignature", "offerJws", "offer_jws", "token"]);
 
 /** 値を複製し、伏せる欄を「（伏せた）」に置き換える。 */
@@ -24,10 +24,10 @@ export function redact(value: unknown): unknown {
   return value;
 }
 
-/** JCS（RFC 8785）で正規化した内容の SHA-256 の base64url。事務サービスのハッシュと同じ算出（監査の突き合わせ。gekko_11 の D-32）。 */
+/** JCS（RFC 8785）で正規化した内容の SHA-256 の base64url。事務サービスのハッシュと同じ算出（監査の突き合わせ）。 */
 export const digest = (value: unknown) => createHash("sha256").update(canonicalize(value) ?? "").digest("base64url");
 
-/** 動いているモデル（Claude か台本）。エンジンの選び方（app.ts の engine）とそろえる。 */
+/** 動いているモデル（Claude かスクリプト）。エンジンの選び方（app.ts の engine）とそろえる。 */
 const model = () => (process.env.ENGINE === "claude" ? (process.env.CLAUDE_MODEL ?? "claude-haiku-5-5") : "scripted");
 
 /** 回の区切り。PAUSE は顧客の答えを待つ、END は営業 AI エージェントの番が終わった。 */
@@ -41,8 +41,8 @@ export interface Signed {
 }
 
 /**
- * 会話の中身。顧客の答えを待つ区切りごとに、共有のデータベースに書く（段 D の D1-a3。判断 55）。次の回は、どのタスクでも、これを読んで続ける。
- * トークン A と、確かめた主張は、回ごとに受け口が確かめるので、置かない。
+ * 会話の中身。顧客の答えを待つ区切りごとに、共有のデータベースに書く（フェーズ D の D1-a3。判断 55）。次の回は、どのタスクでも、これを読んで続ける。
+ * トークン A と、確かめた主張は、回ごとにエンドポイントが確かめるので、置かない。
  */
 export interface ThreadData {
   id: string;
@@ -53,15 +53,15 @@ export interface ThreadData {
   signed: Signed;
   /** 顧客が画面で選んだ案（画面が返した案の中身）。 */
   chosen?: Plan;
-  /** 顧客の最初の文。意向確認書面の「当初の意向」に、そのまま入れる（gekko_11 の P-17）。 */
+  /** 顧客の最初の文。意向確認書面の「当初の意向」に、そのまま入れる。 */
   initialWish?: string;
   /** 答えを待っている画面側の道具。次の回の tool message は、この id への答えだけを受ける。 */
   pending?: { id: string; name: FrontendTool; args: Record<string, unknown> };
-  /** エンジン（台本、のちに本物の Claude）の進み。中身はエンジンが決める。 */
+  /** エンジン（スクリプト、のちに本物の Claude）の進み。中身はエンジンが決める。 */
   engine: Record<string, unknown>;
   /**
-   * 最後に進めた回の runId と、その回で流したイベント（AG-UI の回の冪等。段 D の D1-a3）。同じ runId で送り直されたら、
-   * 回を進め直さず、これを流し直す。流している途中でつなぎが切れても、画面は同じ runId で送り直せば、同じ続きを受け取れる。
+   * 最後に進めた回の runId と、その回で流したイベント（AG-UI の回の冪等。フェーズ D の D1-a3）。同じ runId でリトライされたら、
+   * 回を進め直さず、これを流し直す。流している途中で接続が切れても、画面は同じ runId でリトライすれば、同じ続きを受け取れる。
    */
   lastRun?: { runId: string; items: Item[] };
 }
@@ -70,7 +70,7 @@ export const newThreadData = (id: string, sub: string): ThreadData => ({ id, sub
 
 export class Thread {
   readonly data: ThreadData;
-  /** この回で受け口が確かめたトークン A。事務サービスを呼ぶときに B に替える（mcp.ts）。 */
+  /** この回でエンドポイントが確かめたトークン A。事務サービスを呼ぶときに B に替える（mcp.ts）。 */
   ctx = "";
   /** この回の、確かめた主張（取決めを含む）。 */
   claims = "";
@@ -101,7 +101,7 @@ export class Thread {
   }
 
   /**
-   * 会話の記録（監査の形。gekko_11 の D-32）を、1 行の JSON で書く。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
+   * 会話の記録（監査の形）を、1 行の JSON で書く。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
    * 本文を残すが、トークン、署名の値、提示の JWS は伏せる。営業 AI エージェントは書き換えうる者なので、監査では証拠の 1 つとして扱う。
    */
   record(event: string, detail: Record<string, unknown> = {}) {
@@ -177,7 +177,7 @@ export class Thread {
   }
 
   /**
-   * 待っている道具への答え（次の回の tool message）を受け取る。返すのは、LLM（台本）に渡す答えの文。
+   * 待っている道具への答え（次の回の tool message）を受け取る。返すのは、LLM（スクリプト）に渡す答えの文。
    * 待っている道具でなければ undefined。
    */
   answer(toolCallId: string, content: string): string | undefined {

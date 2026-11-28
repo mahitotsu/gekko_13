@@ -1,10 +1,10 @@
-// 入口のリバースプロキシ（段 D の D0-b）を起動する。Web Functions は、環境変数 AWS_LAMBDA_HTTP_ENDPOINT（host:port）で待ち受けさせる。
+// 入口のリバースプロキシ（フェーズ D の D0-b）を起動する。Web Functions は、環境変数 AWS_LAMBDA_HTTP_ENDPOINT（host:port）で待ち受けさせる。
 // - ROUTES: 振り分け。例 "/login=keycloak,/=customer-app"
-// - NAMESPACE: 送り先の SRV を引く名前空間。例 "svc.gekko13.internal"
-// - PUBLIC_ORIGIN: 入口の公開の origin。送り先に X-Forwarded-* で渡す。例 "https://dXXXX.cloudfront.net"
-// - UPSTREAM_TIMEOUT_MS: 送り先が黙っている間を待つ上限（既定 25 秒）。CONNECT_TIMEOUT_MS: 送り先につなぐのを待つ上限（既定 2 秒）
-// - TRACE_SERVICE: トレースの collector のサービスの名前。あれば、スパンを送る（段 T）。例 "otel-collector"
-// - STATIC_TARGETS: ローカルの確かめ用。あれば SRV を引かずに、この送り先へ送る。例 "keycloak=127.0.0.1:8180,customer-app=127.0.0.1:8080"
+// - NAMESPACE: 転送先の SRV を引く名前空間。例 "svc.gekko13.internal"
+// - PUBLIC_ORIGIN: 入口の公開の origin。転送先に X-Forwarded-* で渡す。例 "https://dXXXX.cloudfront.net"
+// - UPSTREAM_TIMEOUT_MS: 転送先が黙っている間を待つ上限（既定 25 秒）。CONNECT_TIMEOUT_MS: 転送先につなぐのを待つ上限（既定 2 秒）
+// - TRACE_SERVICE: トレースの collector のサービスの名前。あれば、スパンを送る（ステップ T）。例 "otel-collector"
+// - STATIC_TARGETS: ローカルの確かめ用。あれば SRV を引かずに、この転送先へ送る。例 "keycloak=127.0.0.1:8180,customer-app=127.0.0.1:8080"
 import { createServer } from "node:http";
 import { createProxy, parseRoutes, srvResolver, staticResolver } from "./proxy.ts";
 import { collectorSender, createTracer } from "./trace.ts";

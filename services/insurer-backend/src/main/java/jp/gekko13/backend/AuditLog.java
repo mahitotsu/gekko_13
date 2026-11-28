@@ -7,7 +7,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * 監査のための記録を、1 行の JSON で書く（gekko_11 の D-17、D-30）。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
+ * 監査のための記録を、1 行の JSON で書く。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
  * 一度書いた記録は、保険会社のシステムからは書き換えられない。監査サービスは、これと自己申告（/audit/records）を比べる。
  */
 final class AuditLog {

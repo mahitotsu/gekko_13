@@ -1,6 +1,6 @@
-// ログイン（gekko_11 の D-41、D-42）。OAuth は BFF（顧客のアプリの配信元のサーバー）が機密クライアントとして行い、画面はトークンも鍵も持たない。
+// ログイン。OAuth は BFF（顧客のアプリの配信元のサーバー）が機密クライアントとして行い、画面はトークンも鍵も持たない。
 // 画面は、BFF のセッションの Cookie（HttpOnly）で、ログインの有無と利用者の名前だけを知る。
-// passkey は、ログインと申込みの署名で同じものを使う。登録はログインサーバーの画面で行う。作るかは、保険会社にある一覧を見て、利用者が決める（gekko_11 の D-43）。
+// passkey は、ログインと申込みの署名で同じものを使う。登録はログインサーバーの画面で行う。作るかは、保険会社にある一覧を見て、利用者が決める。
 
 export interface Config {
   appOrigin: string;
@@ -10,19 +10,19 @@ export interface Config {
 
 export interface Session {
   sub: string;
-  /** 端末の受信箱の番号を、BFF が認可サーバーに登録できたか（gekko_11 の D-26）。 */
+  /** 端末の受信箱の番号を、BFF が認可サーバーに登録できたか。 */
   inboxRegistered: boolean;
-  /** passkey の作成か削除を頼んだときだけ、その結果が付く（gekko_11 の D-42、D-43）。 */
+  /** passkey の作成か削除を頼んだときだけ、その結果が付く。 */
   passkeyAction?: { action: "create" | "delete"; status: "success" | "cancelled" | "error" };
   /**
-   * 保険会社（ログインサーバー）にある本人の passkey の一覧。読めなかったときは付かない（gekko_11 の D-43）。
+   * 保険会社（ログインサーバー）にある本人の passkey の一覧。読めなかったときは付かない。
    * id は passkey の識別子、ref はログインサーバーの中の ID（消すときに渡す）。
    */
   passkeys?: { userHandle: string; passkeys: { id: string; ref: string; label: string; created: number; transports?: string[] }[] };
 }
 
 /**
- * この端末の情報。受信箱の番号（gekko_11 の D-26）だけを持つ。この端末に passkey があるかは、ブラウザが教えないので、覚えない（gekko_11 の D-43）。
+ * この端末の情報。受信箱の番号だけを持つ。この端末に passkey があるかは、ブラウザが教えないので、覚えない。
  */
 export interface Device {
   inbox: string;
@@ -42,7 +42,7 @@ export function device(): Device {
 }
 
 /**
- * この端末で、最後に申込みの署名に使えた passkey の識別子（gekko_11 の D-43）。一覧で、この端末のものに印を付ける。
+ * この端末で、最後に申込みの署名に使えた passkey の識別子。一覧で、この端末のものに印を付ける。
  * 署名に使えたことが分かるのは、使った後だけである。印のないものは、ほかの端末か、使えなくなった端末のもの。
  */
 export const usedPasskey = {
@@ -50,16 +50,16 @@ export const usedPasskey = {
   set: (sub: string, id: string) => localStorage.setItem(`used-passkey:${sub}`, id),
 };
 
-/** BFF の受け口を呼ぶ。CSRF の対策として、事前確認が要るヘッダーを付ける（RFC 10017 の 6.1.3.3 節）。 */
+/** BFF のエンドポイントを呼ぶ。CSRF の対策として、事前確認が要るヘッダーを付ける（RFC 10017 の 6.1.3.3 節）。 */
 export const bff = (path: string, init: RequestInit = {}) =>
   fetch(path, { ...init, credentials: "same-origin", headers: { "x-bff": "1", ...(init.headers as Record<string, string>) } });
 
 export const auth = {
-  /** ログインへ送る。createPasskey が真なら、ログインの後に、ログインサーバーの画面で passkey を作ってもらう（gekko_11 の D-42、D-43）。 */
+  /** ログインへ送る。createPasskey が真なら、ログインの後に、ログインサーバーの画面で passkey を作ってもらう。 */
   startLogin(createPasskey = false) {
     location.assign(`/bff/login?${new URLSearchParams({ inbox: device().inbox, ...(createPasskey ? { register: "1" } : {}) })}`);
   },
-  /** 本人の passkey を消すよう、ログインサーバーに頼む。ログインサーバーが確認の画面で確かめてから消す（gekko_11 の D-43）。 */
+  /** 本人の passkey を消すよう、ログインサーバーに頼む。ログインサーバーが確認の画面で確かめてから消す。 */
   deletePasskey(ref: string) {
     location.assign(`/bff/login?${new URLSearchParams({ inbox: device().inbox, delete: ref })}`);
   },
@@ -67,7 +67,7 @@ export const auth = {
     const res = await bff("/bff/session");
     return res.ok ? ((await res.json()) as Session) : undefined;
   },
-  /** サインアウト（gekko_11 の D-33）。BFF がセッションを消し、ログインサーバーへ送る URL を返す。 */
+  /** サインアウト。BFF がセッションを消し、ログインサーバーへ送る URL を返す。 */
   async signOut() {
     const res = await bff("/bff/logout", { method: "POST" });
     const { url } = (await res.json()) as { url: string };

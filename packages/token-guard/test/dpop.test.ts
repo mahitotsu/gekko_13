@@ -1,4 +1,4 @@
-// DPoP の受け口の確かめ（営業 AI エージェント。gekko_11 の防御 G26）。proof の方式は、送信者の秘密鍵の署名（ES256）に限る。
+// DPoP のエンドポイントの確かめ（営業 AI エージェント。防御 G26）。proof の方式は、送信者の秘密鍵の署名（ES256）に限る。
 // gekko_11 の packages/token-guard/test/dpop.test.ts を、関数の形に合わせて写した。
 import { createHash, randomUUID } from "node:crypto";
 import { calculateJwkThumbprint, createLocalJWKSet, exportJWK, generateKeyPair, generateSecret, SignJWT, type JWK } from "jose";
@@ -28,7 +28,7 @@ beforeAll(async () => {
 
 const ath = (token: string) => createHash("sha256").update(token).digest("base64url");
 
-/** proof を、与えた鍵と方式で作り、受け口に出す。 */
+/** proof を、与えた鍵と方式で作り、エンドポイントに出す。 */
 async function attempt(alg: string, key: KeyLike, jwk: JWK, o: { htu?: string; caller?: string } = {}) {
   const token = await signToken(await calculateJwkThumbprint(jwk));
   const dpop = await new SignJWT({ htm: "POST", htu: o.htu ?? URL_AGUI, ath: ath(token), jti: randomUUID() })
@@ -43,7 +43,7 @@ async function attempt(alg: string, key: KeyLike, jwk: JWK, o: { htu?: string; c
   }
 }
 
-describe("DPoP の proof の方式（gekko_11 の G26）", () => {
+describe("DPoP の proof の方式（防御 G26）", () => {
   it("顧客のアプリの BFF と同じ ES256 の proof は通る", async () => {
     const { publicKey, privateKey } = await generateKeyPair("ES256");
     expect(await attempt("ES256", privateKey, await exportJWK(publicKey))).toBe("通る");

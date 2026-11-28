@@ -10,7 +10,7 @@ export default tseslint.config(
   tseslint.configs.recommended,
   { rules: { "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }] } },
   {
-    // 試験は、型のない JSON の応答を読んで確かめる。応答ごとに型を書くと、何を確かめるかが読みにくくなる
+    // テストは、型のない JSON の応答を読んで確かめる。応答ごとに型を書くと、何を確かめるかが読みにくくなる
     files: ["services/*/test/**/*.ts", "packages/*/test/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },

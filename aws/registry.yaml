@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # gekko13 の検証で使うコンテナのイメージ置き場（ECR）。アプリのイメージ、認可サーバーとログインサーバーのイメージ、SPIRE と spiffe-helper の写しを置く。
-# 入口のリバースプロキシ（Web Functions。段 D の D0-b）の zip の置き場（S3）もここに置く。Web Functions は、バージョニングを有効にした S3 からしかコードを読まない。
+# 入口のリバースプロキシ（Web Functions。フェーズ D の D0-b）の zip の置き場（S3）もここに置く。Web Functions は、バージョニングを有効にした S3 からしかコードを読まない。
 # ghcr.io は IPv6 で届かない恐れがあるので、インスタンスはここからだけ取る。ほかのスタックより先に作る。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/knowledge/README.md）。
 Description: >-
   gekko13 container registry (ECR): the app image, the authorization server and login server images, and copies of SPIRE and spiffe-helper.
   Hosts pull only from here because ghcr.io may be unreachable over IPv6. Also the S3 bucket for the entry relay zip
@@ -73,7 +73,7 @@ Resources:
       LifecyclePolicy:
         LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep 10","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":10},"action":{"type":"expire"}}]}'
 
-  # 認可サーバー（Spring Authorization Server）とログインサーバー（Keycloak）。タグは git のコミットにする（段 C の C-3）
+  # 認可サーバー（Spring Authorization Server）とログインサーバー（Keycloak）。タグは git のコミットにする（フェーズ C の C-3）
   AuthRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -94,7 +94,7 @@ Resources:
       LifecyclePolicy:
         LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep 5","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
 
-  # SPIRE server のタスクで、server より先に動いて終わるコンテナ（段 D の D1-a1。services/db-init）
+  # SPIRE server のタスクで、server より先に動いて終わるコンテナ（フェーズ D の D1-a1。services/db-init）
   DbInitRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -105,7 +105,7 @@ Resources:
       LifecyclePolicy:
         LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep 5","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
 
-  # 段 T: トレースの collector の写し（public.ecr.aws は IPv6 で届かない恐れがある）
+  # ステップ T: トレースの collector の写し（public.ecr.aws は IPv6 で届かない恐れがある）
   OtelCollectorRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -114,7 +114,7 @@ Resources:
       EncryptionConfiguration: { EncryptionType: AES256 }
       EmptyOnDelete: true
 
-  # 段 D の D1-a2-2: 事務サービス（Python）と保険会社のシステム（Java）。営業 AI エージェントは Node のイメージ（AppRepository）
+  # フェーズ D の D1-a2-2: 事務サービス（Python）と保険会社のシステム（Java）。営業 AI エージェントは Node のイメージ（AppRepository）
   InsurerMcpRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -135,7 +135,7 @@ Resources:
       LifecyclePolicy:
         LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep 5","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
 
-  # 段 D の D1-a2-3: 監査サービス（Go）
+  # フェーズ D の D1-a2-3: 監査サービス（Go）
   InsurerAuditRepository:
     Type: AWS::ECR::Repository
     Properties:

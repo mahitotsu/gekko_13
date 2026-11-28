@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 顧客の受信箱の番号（直送の宛先）を、本人が登録した連絡先として受け取る（gekko_11 の P-14、D-26）。登録は、ログインサーバーが出した P を示した顧客だけが行う（gekko_11 の D-42）。
+ * 顧客の受信箱の番号（直送の宛先）を、本人が登録した連絡先として受け取る。登録は、ログインサーバーが出した P を示した顧客だけが行う。
  * 保険会社のシステムには、連絡先を渡す。参照は、保険会社のシステムの SPIFFE ID だけが行える。
  */
 @RestController

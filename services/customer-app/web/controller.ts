@@ -1,4 +1,4 @@
-// 申込みの進め方（gekko_11 の D-29、D-34、P-18）。営業 AI エージェントと回を重ね、道具の呼び出しをカードにする。画面の部品から切り離す。
+// 申込みの進め方。営業 AI エージェントと回を重ね、道具の呼び出しをカードにする。画面の部品から切り離す。
 import { createLocalJWKSet, type JSONWebKeySet } from "jose";
 import { reconcile, type Copy } from "../src/reconcile.ts";
 import { createAgent, statusOf, transient, type Agent } from "./agent.ts";
@@ -10,13 +10,13 @@ import { signWithPasskey } from "./passkey.ts";
 
 /**
  * passkey での署名ができなかったときの知らせ。取り消しと時間切れのほか、この端末に passkey がない場合も同じ誤りになる
- * （ブラウザは、利用者を守るため、区別を教えない。gekko_11 の D-43）。
+ * （ブラウザは、利用者を守るため、区別を教えない）。
  */
 export const PASSKEY_FAILED = "passkey で署名できませんでした。取り消したか時間切れなら、もう一度ボタンを押してください。この端末にパスキーがないときは、「パスキー」の欄の「この端末にパスキーを追加する」で作ってください。";
 
 type Notice = { contract: { contractId?: string; nonce: string; plan: { name: string } } };
 const LABEL = { match: "一致", mismatch: "食い違い", missing: "未着", unexpected: "覚えのない契約" };
-/** 1 つの回を送る回数の上限（最初の 1 回を含む）と、送り直しの最初の間（倍に延ばす。合わせて約 7 秒）。 */
+/** 1 つの回を送る回数の上限（最初の 1 回を含む）と、リトライの最初の間（倍に延ばす。合わせて約 7 秒）。 */
 const RUN_ATTEMPTS = 4;
 const RUN_RETRY_MS = 1000;
 
@@ -56,7 +56,7 @@ export function createController(deps: {
   state: () => State;
 }) {
   const { cfg, enabled, session, device, dispatch, state } = deps;
-  // 営業 AI エージェントは、BFF が A と proof を付けて呼ぶ。画面は、BFF の受け口を、事前確認の要るヘッダーを付けて呼ぶ（gekko_11 の D-41）
+  // 営業 AI エージェントは、BFF が A と proof を付けて呼ぶ。画面は、BFF のエンドポイントを、事前確認の要るヘッダーを付けて呼ぶ
   const url = "/bff/agui";
   const headers = async () => ({ "x-bff": "1" });
   let agent: Agent = createAgent(url, headers);
@@ -107,7 +107,7 @@ export function createController(deps: {
 
   /**
    * 1 回分を走らせ、道具なしで番が終わったら、続きか完了のカードを出す。
-   * つなぎが切れたら（入口か BFF の 502、503、504、ネットワークの誤り）、同じ runId で、間を延ばして送り直す（段 D の D1-a3）。
+   * 接続が切れたら（入口か BFF の 502、503、504、ネットワークの誤り）、同じ runId で、間を延ばしてリトライする（フェーズ D の D1-a3）。
    * 営業 AI エージェントは、同じ runId の回を進め直さずに流し直すので、すでに画面に出した分は飛ばす。
    */
   async function run(runId: string) {
@@ -117,7 +117,7 @@ export function createController(deps: {
     let called = false;
     let failed = false;
     const tools: Promise<void>[] = [];
-    /** 画面に出した文と道具の呼び出しの数。送り直しでは、先頭からこの数だけ飛ばす。 */
+    /** 画面に出した文と道具の呼び出しの数。リトライでは、先頭からこの数だけ飛ばす。 */
     let shown = 0;
     let seen = 0;
     const fresh = () => current() && seen++ >= shown && ++shown > 0;
@@ -141,7 +141,7 @@ export function createController(deps: {
       );
     };
     try {
-      // A の更新と送り直しは、BFF が行う（gekko_11 の P-18）。BFF が 401 を返すのは、ログインし直すしかないときである
+      // A の更新とリトライは、BFF が行う。BFF が 401 を返すのは、ログインし直すしかないときである
       for (let i = 1; ; i++) {
         try {
           await once();
@@ -169,7 +169,7 @@ export function createController(deps: {
   }
 
   const enqueue = () => {
-    // runId は、顧客の 1 つの文か答えごとに 1 つ（送り直しでは同じものを使う）
+    // runId は、顧客の 1 つの文か答えごとに 1 つ（リトライでは同じものを使う）
     const runId = crypto.randomUUID();
     queue = queue.then(() => run(runId)).catch(fail);
     return queue;
@@ -237,7 +237,7 @@ export function createController(deps: {
       } finally {
         dispatch({ type: "signing", signing: false });
       }
-      // どの passkey がこの端末で使えたかを覚え、「パスキー」の欄で印を付ける（gekko_11 の D-43）
+      // どの passkey がこの端末で使えたかを覚え、「パスキー」の欄で印を付ける
       usedPasskey.set(session.sub, assertion.id);
       onSigned();
       if (step === "application") {

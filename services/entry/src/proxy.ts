@@ -1,5 +1,5 @@
-// 入口のリバースプロキシ（段 D の D0-b）。CloudFront から呼ばれる Web Functions の中で動き、パスで送り先のサービスを決め、
-// VPC の中のタスクへ、リクエストをそのまま送る。送り先は、名前空間の SRV（ECS がインスタンスの IP と動的なポートで登録する）で見つける。
+// 入口のリバースプロキシ（フェーズ D の D0-b）。CloudFront から呼ばれる Web Functions の中で動き、パスでオリジンのサービスを決め、
+// VPC の中のタスクへ、リクエストをそのまま送る。転送先は、名前空間の SRV（ECS がインスタンスの IP と動的なポートで登録する）で見つける。
 // - 振り分けは、パスの接頭辞を区切り（/）の単位で比べる。/login は /login と /login/... に合い、/loginx には合わない。
 // - 本文は読み切ってから送る。つながる前に失敗したときだけ、別のタスクへリトライする（本文を 2 度届けない）。
 // - 応答は、状態とヘッダーと本文を、そのまま返す。hop-by-hop のヘッダーだけを除く。
@@ -12,7 +12,7 @@ export type Route = { prefix: string; service: string };
 export type Target = { host: string; port: number };
 export interface Resolver {
   resolve(service: string): Promise<Target[]>;
-  /** 送れなかった送り先を知らせる。キャッシュを捨てて、次は引き直す。 */
+  /** 送れなかった転送先を知らせる。キャッシュを捨てて、次は引き直す。 */
   failed(service: string): void;
 }
 
@@ -38,7 +38,7 @@ export function routeFor(routes: Route[], path: string): string | undefined {
   return undefined;
 }
 
-/** ローカルの確かめ用。"keycloak=127.0.0.1:8180,customer-app=127.0.0.1:8080" の形で、送り先を固定する。 */
+/** ローカルの確かめ用。"keycloak=127.0.0.1:8180,customer-app=127.0.0.1:8080" の形で、転送先を固定する。 */
 export function staticResolver(spec: string): Resolver {
   const map = new Map<string, Target[]>();
   for (const part of spec.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -78,7 +78,7 @@ export function srvResolver(namespace: string, ttlMs: number, lookup: SrvLookup 
   };
 }
 
-// RFC 9110 の 7.6.1。リバースプロキシが終える接続のヘッダーで、送り先へは渡さない
+// RFC 9110 の 7.6.1。リバースプロキシが終える接続のヘッダーで、転送先へは渡さない
 const HOP_BY_HOP = new Set(["connection", "keep-alive", "proxy-connection", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]);
 
 export function forwardHeaders(headers: IncomingHttpHeaders): IncomingHttpHeaders {
@@ -110,23 +110,23 @@ export function shuffle<T>(xs: T[], random = Math.random): T[] {
 export type ProxyOptions = {
   routes: Route[];
   resolver: Resolver;
-  /** 送り先が黙っている間を待つ上限（応答の前も、応答の途中も）。Web Functions のリクエストの上限より短くする */
+  /** 転送先が黙っている間を待つ上限（応答の前も、応答の途中も）。Web Functions のリクエストの上限より短くする */
   timeoutMs: number;
-  /** 送り先につなぐのを待つ上限（既定 2 秒）。消えたタスクの IP へのつなぎを早く見切り、次の送り先へ回す */
+  /** 転送先につなぐのを待つ上限（既定 2 秒）。消えたタスクの IP への接続を早く見切り、次の転送先へ回す */
   connectTimeoutMs?: number;
   /** 読み切る本文の上限 */
   maxBodyBytes: number;
-  /** 1 つのリクエストで試す送り先の数の上限 */
+  /** 1 つのリクエストで試す転送先の数の上限 */
   maxAttempts: number;
   log: (o: object) => void;
   random?: () => number;
   /**
-   * 入口の公開の origin（例 "https://dXXXX.cloudfront.net"）。あれば、送り先に X-Forwarded-Proto、Host、Port で渡す。
-   * 送り先（Keycloak）は、届いた要求の URL を、これで公開の URL に直す（DPoP の htu の照合。docs/findings.md の 4-34）。
+   * 入口の公開の origin（例 "https://dXXXX.cloudfront.net"）。あれば、転送先に X-Forwarded-Proto、Host、Port で渡す。
+   * 転送先（Keycloak）は、届いた要求の URL を、これで公開の URL に直す（DPoP の htu の照合。docs/knowledge/findings/5-20.md）。
    * 閲覧者が送った同じ名前のヘッダーは、あってもなくても捨てる（偽れないようにする）
    */
   publicOrigin?: string;
-  /** トレース（段 T）。なければ、スパンを作らない */
+  /** トレース（ステップ T）。なければ、スパンを作らない */
   tracer?: Tracer;
 };
 
@@ -148,8 +148,8 @@ export function publicForwardHeaders(headers: IncomingHttpHeaders, publicOrigin:
 type Attempt = { kind: "response"; res: IncomingMessage } | { kind: "retryable"; error: Error } | { kind: "fatal"; error: Error };
 
 export function createProxy(o: ProxyOptions) {
-  // プールの待ち（timeout）は、使っていない接続を閉じるのに効く。送り先の Keep-Alive のヒント（Node の既定は 5 秒）から 1 秒を引いた値で閉じ、
-  // 送り先が先に閉じた接続を使い回さないようにする（Node の lib/_http_agent.js）。
+  // プールの待ち（timeout）は、使っていない接続を閉じるのに効く。転送先の Keep-Alive のヒント（Node の既定は 5 秒）から 1 秒を引いた値で閉じ、
+  // 転送先が先に閉じた接続を使い回さないようにする（Node の lib/_http_agent.js）。
   const agent = new Agent({ keepAlive: true, timeout: o.timeoutMs });
   const connectTimeoutMs = o.connectTimeoutMs ?? 2_000;
 
@@ -161,8 +161,8 @@ export function createProxy(o: ProxyOptions) {
       if (body.length > 0 || "content-length" in req.headers) headers["content-length"] = String(body.length);
       const up = request({ host: t.host, port: t.port, method: req.method, path: req.url, headers, agent });
       up.on("socket", (s) => {
-        // 要求の待ちは、接続を受け取るたびに張り直す。使い回した接続には、プールで閉じるための短い待ち（ヒントの 5 秒 - 1 秒）が残っている。
-        // Node は、要求の待ちがプールの待ちと等しいと張り直さないので、要求の途中で 4 秒で切れていた（nodejs/node#53458。段 D の D1-a3、2026-11-24 の AWS）
+        // リクエストのタイムアウトは、接続を受け取るたびに張り直す。使い回した接続には、プールで閉じるための短い待ち（ヒントの 5 秒 - 1 秒）が残っている。
+        // Node は、リクエストのタイムアウトがプールの待ちと等しいと張り直さないので、要求の途中で 4 秒で切れていた（nodejs/node#53458。フェーズ D の D1-a3、2026-11-24 の AWS）
         up.setTimeout(o.timeoutMs);
         if (!s.connecting) {
           connected = true;
@@ -207,7 +207,7 @@ export function createProxy(o: ProxyOptions) {
     const service = routeFor(o.routes, path);
     if (!service) return reply(res, 404, "not found");
     const root = o.tracer?.start(`${req.method} ${service}`, { "http.request.method": req.method ?? "", "url.path": path });
-    // 送り先のスパンが終わってから、根を終える（根が終わると、まとめて送る）
+    // 転送先のスパンが終わってから、根を終える（根が終わると、まとめて送る）
     if (root) res.on("close", () => setImmediate(() => root.end({ "http.response.status_code": res.statusCode }, res.statusCode >= 500 || !res.writableFinished)));
     const body = await readAll(req);
     if (!body) return reply(res, 413, "request body too large");

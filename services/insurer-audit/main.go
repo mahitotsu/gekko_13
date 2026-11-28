@@ -1,6 +1,6 @@
 package main
 
-// 監査サービスを起動する（段 D の D1-a2-3）。受け口は、入口のリバースプロキシから届く平文の HTTP（APP_PORT、既定 8080）の /audit の下。
+// 監査サービスを起動する（フェーズ D の D1-a2-3）。エンドポイントは、入口のリバースプロキシから届く平文の HTTP（APP_PORT、既定 8080）の /audit の下。
 // 環境変数:
 //   - ISSUER: ログインサーバーの公開の issuer。PUBLIC_ORIGIN: 監査の画面の公開の URL（/audit まで）
 //   - LOGIN_ORIGIN: ログインサーバーへ送る先の origin（既定は ISSUER の origin。手元ではコンテナの名前）
@@ -25,8 +25,8 @@ func env(name, fallback string) string {
 	return fallback
 }
 
-// サービスどうしの呼び出しの待ち。止まったタスクに当たると、Service Connect が別のタスクへつなぎ直すので、その間に見切らない
-// （段 D の D1-a3。推定の値）
+// サービスどうしの呼び出しの待ち。止まったタスクに当たると、Service Connect が別のタスクへ接続し直すので、その間に見切らない
+// （フェーズ D の D1-a3。推定の値）
 const internalTimeout = 15 * time.Second
 
 func main() {
@@ -41,7 +41,7 @@ func main() {
 		slog.Error("SVID を読めない", "error", err)
 		os.Exit(1)
 	}
-	// セッションは、共有のデータベースに置く（段 D の D1-a3。state.go）。DB_URL がなければ、起動しない
+	// セッションは、共有のデータベースに置く（フェーズ D の D1-a3。state.go）。DB_URL がなければ、起動しない
 	store, err := newPgState(ctx, os.Getenv("DB_URL"), env("DB_USER", "audit"), os.Getenv("DB_PASSWORD"), os.Getenv("DB_CA_PEM"))
 	if err != nil {
 		slog.Error("共有のデータベースを使えない", "error", err)

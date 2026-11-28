@@ -17,10 +17,10 @@ import com.nimbusds.jwt.JWTParser;
 import com.nimbusds.jwt.SignedJWT;
 
 /**
- * 受け口でサービスのトークン（C）を確かめる（gekko_11 の token-guard の受け口。防御 G5〜G8、G26、G27、G29）。
+ * エンドポイントでサービスのトークン（C）を確かめる（gekko_11 の token-guard のエンドポイント。防御 G5〜G8、G26、G27、G29）。
  * gekko_11 では Envoy と token-guard（TypeScript）が確かめた。gekko_13 は Envoy を置かないので、このアプリが自分で確かめる。
  * 拒む理由の符号と確かめる順は、TypeScript（packages/token-guard）と Python（事務サービス）とそろえ、
- * 共通の例（packages/token-guard/vectors/service-token.json）で、同じ判定になることを試験で確かめる。
+ * 共通の例（packages/token-guard/vectors/service-token.json）で、同じ判定になることをテストで確かめる。
  * 確かめる順: 相手の SPIFFE ID → Authorization: Bearer → 署名 → typ → iss → aud → exp → cnf の x5t#S256 と相手の証明書。
  */
 final class TokenGuard {

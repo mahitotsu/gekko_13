@@ -1,11 +1,11 @@
 package jp.gekko13.auth;
 
 /**
- * 防御が有効か。gekko_13 では、常に有効を返す（SecureDefenses）。gekko_11 の vulnerable の版（gekko_11 の D-24）は写していない。
+ * 防御が有効か。gekko_13 では、常に有効を返す（SecureDefenses）。gekko_11 の vulnerable の版は写していない。
  */
 public interface Defenses {
 
-	/** 認可サーバーで外せる防御（scenarios の 2-3）。 */
+	/** 認可サーバーで外せる防御（防御の番号は docs/knowledge/scenarios.md）。 */
 	String AUD_ONE = "G3a";
 
 	String SHORT_TTL = "G3b";

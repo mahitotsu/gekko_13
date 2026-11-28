@@ -21,12 +21,12 @@ class NoticeKick {
 
 }
 
-/** 届かなかった通知を、5 秒ごとに送り直す。2 つのタスクのどちらが送ってもよい（行は Store.claimDue で借りる）。試験では動かさない。 */
+/** 届かなかった通知を、5 秒ごとにリトライする。2 つのタスクのどちらが送ってもよい（行は Store.claimDue で借りる）。テストでは動かさない。 */
 @Component
 @Profile("!test")
 class Redeliverer {
 
-	/** 取らない（sampled でない）トレースの文脈。5 秒ごとの処理がトレースを埋めないように、この下のスパンを作らせない（段 T）。 */
+	/** 取らない（sampled でない）トレースの文脈。5 秒ごとの処理がトレースを埋めないように、この下のスパンを作らせない（ステップ T）。 */
 	private static final Context UNSAMPLED = Context.root()
 		.with(Span.wrap(SpanContext.createFromRemoteParent("00000000000000000000000000000001", "0000000000000001", TraceFlags.getDefault(),
 				TraceState.getDefault())));

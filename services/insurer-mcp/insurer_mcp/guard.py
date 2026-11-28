@@ -1,8 +1,8 @@
-"""受け口でサービスのトークン（B）を確かめる（gekko_11 の token-guard の受け口。防御 G1、G26、G27、G29）。
+"""エンドポイントでサービスのトークン（B）を確かめる（gekko_11 の token-guard のエンドポイント。防御 G1、G26、G27、G29）。
 
 gekko_11 では、Envoy と token-guard（TypeScript）が確かめ、このアプリは主張だけを受け取った。gekko_13 は Envoy を置かないので、
 このアプリが自分で確かめる。拒む理由の符号と確かめる順は、TypeScript（packages/token-guard）と Java（保険会社のシステム）とそろえ、
-共通の例（packages/token-guard/vectors/service-token.json）で、同じ判定になることを試験で確かめる。
+共通の例（packages/token-guard/vectors/service-token.json）で、同じ判定になることをテストで確かめる。
 確かめる順: 相手の SPIFFE ID → Authorization: Bearer → 署名 → typ → iss → aud → exp → cnf の x5t#S256 と相手の証明書。
 """
 

@@ -18,8 +18,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * SpiffeTls が頼る JDK の挙動（段 D の D1-a3）。HttpClient の connectTimeout は、TLS の握手まで含む。TCP はつながるが握手で黙る相手
- * （止まったタスクへ向かった Service Connect の中継と同じ見え方）でも、握手の待ちで HttpConnectTimeoutException になり、送り直しの対象になる。
+ * SpiffeTls が頼る JDK の挙動（フェーズ D の D1-a3）。HttpClient の connectTimeout は、TLS のハンドシェイクまで含む。TCP はつながるがハンドシェイクで黙る相手
+ * （止まったタスクへ向かった Service Connect の中継と同じ見え方）でも、ハンドシェイクのタイムアウトで HttpConnectTimeoutException になり、リトライの対象になる。
  */
 class HandshakeTimeoutTest {
 
@@ -53,7 +53,7 @@ class HandshakeTimeoutTest {
 		}
 	}
 
-	/** 握手の前に切る相手（起こした直後の Service Connect と同じ見え方）の失敗は、握手の前の失敗と見分けられる（段 S）。 */
+	/** ハンドシェイクの前に切る相手（起動した直後の Service Connect と同じ見え方）の失敗は、ハンドシェイクの前の失敗と見分けられる（ステップ S）。 */
 	@Test
 	void cutBeforeTlsIsClassifiedAsBeforeTls() throws Exception {
 		try (ServerSocket cutting = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
@@ -81,7 +81,7 @@ class HandshakeTimeoutTest {
 			assertThat(err).isNotNull();
 			assertThat(SpiffeTls.beforeTls(err)).as(err.toString()).isTrue();
 		}
-		// 証明書を確かめて断ったとき（相手の SPIFFE ID が違う）は、握手の前の失敗としない（送り直さない）
+		// 証明書を確かめて断ったとき（相手の SPIFFE ID が違う）は、ハンドシェイクの前の失敗としない（リトライしない）
 		assertThat(SpiffeTls.beforeTls(new javax.net.ssl.SSLHandshakeException("x") {
 			{
 				initCause(new java.security.cert.CertificateException("相手の SPIFFE ID が違う"));

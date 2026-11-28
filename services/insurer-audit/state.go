@@ -1,8 +1,8 @@
 package main
 
-// 監査の担当のセッションと、ログインの途中の情報の置き場所（段 D の D1-a3。判断 53）。2 つのタスクが同じものを読むよう、
+// 監査の担当のセッションと、ログインの途中の情報の置き場所（フェーズ D の D1-a3。判断 53）。2 つのタスクが同じものを読むよう、
 // 共有のデータベース（AWS では Aurora）に置く。キーは Cookie の値の SHA-256 にする（データベースが漏れても、セッションを乗っ取れない）。
-// 試験では、メモリの実装（memState）を使う。
+// テストでは、メモリの実装（memState）を使う。
 
 import (
 	"context"
@@ -100,7 +100,7 @@ type pgState struct {
 	pool *pgxpool.Pool
 }
 
-// newPgState は、共有のデータベースにつなぎ、表がなければ作る。url は postgres://ホスト:ポート/データベース。
+// newPgState は、共有のデータベースに接続、表がなければ作る。url は postgres://ホスト:ポート/データベース。
 // caPEM（Aurora の CA）があれば、TLS で Aurora の証明書と名前を確かめる。手元の PostgreSQL のコンテナでは、平文でつなぐ。
 // どちらでも、ほかの形（TLS のない接続など）へ落ちる道は持たない。
 func newPgState(ctx context.Context, url, user, password, caPEM string) (*pgState, error) {

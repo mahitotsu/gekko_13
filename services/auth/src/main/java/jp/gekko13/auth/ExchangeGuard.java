@@ -21,7 +21,7 @@ import org.springframework.security.oauth2.server.authorization.authentication.O
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationToken;
 
 /**
- * 交換の前に、標準の部品が確かめないことを確かめてから、標準の部品に渡す（D-7 の手順 2〜4）。
+ * 交換の前に、標準の部品が確かめないことを確かめてから、標準の部品に渡す（替えるホップの手順の 2〜4。全ホップで、トークンを送り手の鍵に結ぶ）。
  * <ul>
  * <li>出されたトークンの宛先が、替えを頼む者自身であること</li>
  * <li>求める宛先が、その窓口が替えてよい宛先であること</li>
@@ -59,7 +59,7 @@ final class ExchangeGuard implements AuthenticationProvider {
 		}
 
 		Set<String> audiences = exchange.getAudiences();
-		// 悪い発行（G3f を外す）: 求められた宛先にそのまま替える。段を飛ばした宛先も取れる
+		// 悪い発行（G3f を外す）: 求められた宛先にそのまま替える。ホップを飛ばした宛先も取れる
 		boolean anyTarget = !this.defenses.enabled(Defenses.FIXED_TARGET);
 		if (audiences.size() != 1 || !(ExchangePolicy.mayExchangeTo(requester, audiences.iterator().next())
 				|| anyTarget && ExchangePolicy.SERVICES.contains(audiences.iterator().next()))) {

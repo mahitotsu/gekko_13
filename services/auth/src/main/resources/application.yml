@@ -1,9 +1,9 @@
 # 認可サーバーは、SVID で TLS を自分で終える。spiffe-helper が SVID_DIR に書き、入れ替わったら読み直す（reload-on-update）。
-# サービスは SVID の証明書を示す。顧客のアプリの BFF が P で呼ぶ受け口（連絡先、passkey の一覧）も、BFF の SVID で mTLS をかける。
-# 証明書を示さない呼び手を、TLS の層では拒まない（client-auth: want）。受け口ごとに、相手の SPIFFE ID かトークンで確かめる。
+# サービスは SVID の証明書を示す。顧客のアプリの BFF が P で呼ぶエンドポイント（連絡先、passkey の一覧）も、BFF の SVID で mTLS をかける。
+# 証明書を示さない呼び手を、TLS の層では拒まない（client-auth: want）。エンドポイントごとに、相手の SPIFFE ID かトークンで確かめる。
 server:
   port: 8443
-# 認可の記録、連絡先、登録を外したクライアントは、共有のデータベースに置く（段 D の D1-a1、D1-a2）。ID とパスワードでつなぎ、
+# 認可の記録、連絡先、登録を外したクライアントは、共有のデータベースに置く（フェーズ D の D1-a1、D1-a2）。ID とパスワードで接続、
 # AWS では Aurora の証明書を確かめる（DB_URL の sslmode=verify-full）。
 # 表は起動のときに、なければ作る（schema.sql。2 つのタスクが同時に作らないよう、アドバイザリーロックを取る）
 spring:
@@ -31,7 +31,7 @@ logging:
   level:
     org.springframework.boot.ssl: info
 ---
-# SVID の TLS。試験（test のプロファイル）では、SVID のファイルがないので使わない（証明書は、要求の属性で渡す）
+# SVID の TLS。テスト（test のプロファイル）では、SVID のファイルがないので使わない（証明書は、要求の属性で渡す）
 spring:
   config:
     activate:

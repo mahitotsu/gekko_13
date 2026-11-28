@@ -1,4 +1,4 @@
-// 申込みの会話の状態（gekko_11 の D-34）。カードを積み、今のカードだけを開く。画面に依らない純粋な関数で、単体テストで確かめる。
+// 申込みの会話の状態。カードを積み、今のカードだけを開く。画面に依らない純粋な関数で、単体テストで確かめる。
 import type { Application, Intent, Offer } from "./checks.ts";
 
 export type Step = "consult" | "offers" | "intent" | "application" | "reconcile";
@@ -32,7 +32,7 @@ export interface State {
   cards: Card[];
   nextId: number;
   pendingText: string[];
-  /** 営業 AI エージェントの直前の文（gekko_11 の G23 を外したときに、確認画面に出す）。 */
+  /** 営業 AI エージェントの直前の文（防御 G23 を外したときに、確認画面に出す）。 */
   lastText: string;
   /** 直前に署名を確かめた提示（意向確認書面の案の名前を引く）。 */
   offer?: Offer;

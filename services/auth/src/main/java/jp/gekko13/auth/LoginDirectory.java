@@ -16,7 +16,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 
 /**
- * 利用者の passkey の公開鍵を、ログインサーバー（Keycloak）の管理の API から読む（gekko_11 の D-42）。
+ * 利用者の passkey の公開鍵を、ログインサーバー（Keycloak）の管理の API から読む。
  * passkey は、ログインとの申込みの署名で同じものを使い、ログインサーバーだけが登録を持つ。
  * 認可サーバーは、JWT-SVID でクライアント認証し、利用者を読む権限（view-users）だけを持つ。
  */
@@ -100,7 +100,7 @@ class LoginDirectory {
 	}
 
 	/**
-	 * 本人に見せる passkey の一覧（gekko_11 の D-43）。利用者の ID（passkey の user handle）と、各 passkey の識別子、ログインサーバーの中の ID、名前、作った時刻（ミリ秒）。
+	 * 本人に見せる passkey の一覧。利用者の ID（passkey の user handle）と、各 passkey の識別子、ログインサーバーの中の ID、名前、作った時刻（ミリ秒）。
 	 * 画面は、識別子の一覧を Signal API で端末に伝え、署名を頼むときにも指定する。公開鍵は返さない。
 	 */
 	Map<String, Object> listOf(String user) throws Exception {
@@ -108,11 +108,11 @@ class LoginDirectory {
 		List<Map<String, Object>> passkeys = found.passkeys().stream().map((c) -> {
 			Map<String, Object> item = new java.util.LinkedHashMap<>();
 			item.put("id", keyOf(c.get("credentialData")).get("id"));
-			// ログインサーバーの中の資格情報の ID。本人が消すときに、ログインサーバーへ渡す（delete_credential。D-43）
+			// ログインサーバーの中の資格情報の ID。本人が消すときに、ログインサーバーへ渡す（delete_credential）
 			item.put("ref", String.valueOf(c.get("id")));
 			item.put("label", String.valueOf(c.getOrDefault("userLabel", "")));
 			item.put("created", c.getOrDefault("createdDate", 0));
-			// 登録のときに認証器が答えた経路。画面は、署名を頼むときに添え、ほかの経路を探させない（gekko_11 の D-44）
+			// 登録のときに認証器が答えた経路。画面は、署名を頼むときに添え、ほかの経路を探させない
 			item.put("transports", transportsOf(c.get("credentialData")));
 			return item;
 		}).toList();
@@ -120,7 +120,7 @@ class LoginDirectory {
 	}
 
 	/**
-	 * ログインサーバーの資格情報の credentialData から、登録のときの経路（internal、hybrid など）を取り出す（gekko_11 の D-44）。
+	 * ログインサーバーの資格情報の credentialData から、登録のときの経路（internal、hybrid など）を取り出す。
 	 * 経路は署名の正しさに関わらないので、読めなければ空にする（ブラウザは、全ての経路を探す）。
 	 */
 	List<String> transportsOf(Object credentialData) {

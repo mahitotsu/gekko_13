@@ -7,7 +7,7 @@ import org.keycloak.protocol.oidc.rar.AuthorizationDetailsProcessorFactory;
 import org.keycloak.representations.AuthorizationDetailsJSONRepresentation;
 import org.keycloak.util.AuthorizationDetailsParser;
 
-/** 製品は、type の値と同じ ID の部品を探す。応答の組み立てには、type ごとの変換の部品も要る（gekko_11 の F-G78）。 */
+/** 製品は、type の値と同じ ID の部品を探す。応答の組み立てには、type ごとの変換の部品も要る。 */
 public final class InsuranceTermsProcessorFactory implements AuthorizationDetailsProcessorFactory {
 
 	@Override

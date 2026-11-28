@@ -1,4 +1,4 @@
-// 段 D の D2: 残りの 12 のシナリオのうち、画面のもの（24）を除く 11 件（plan.md の 4-4）。gekko_11 の test/cluster/scenarios.test.ts と
+// フェーズ D の D2: 残りの 12 のシナリオのうち、画面のもの（24）を除く 11 件（plan.md の 4-4）。gekko_11 の test/cluster/scenarios.test.ts と
 // expiry.test.ts（シナリオ 4）を写して直した。シナリオの型と補助は harness.ts にある（D1 の d1.test.ts と共通）。
 // 15 は、gekko_11 が vulnerable で G2 を素通しにして被害を出した形を、乗っ取られた事務サービスの役が、受け取った B をそのまま
 // 保険会社のシステムへ出す形に読み替えた（D2 の計画。7 の読み替えと同じ考え）。
@@ -49,7 +49,7 @@ scenario(3, "R2 × A3: 偽造したトークンで、本人の知らない申込
 });
 
 // 事務サービスの役（probe-mcp-1）が、正規の経路で C を受け取り、期限（1 分）が切れるまで持っておく。
-// gekko_11 の expiry.test.ts は、待つ間に SVID が入れ替わると G26 でも止まるとした（F-G54）。gekko_13 の保険会社のシステムは exp を cnf より先に見る
+// gekko_11 の expiry.test.ts は、待つ間に SVID が入れ替わると G26 でも止まるとした。gekko_13 の保険会社のシステムは exp を cnf より先に見る
 scenario(4, "R2 × A4: 期限切れのトークンで、本人の知らない申込みを、保険会社のシステムへ直接出す", {
   defenses: ["G6", "G10", "G13", "G14"],
   prepare: async () => {

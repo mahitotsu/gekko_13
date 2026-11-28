@@ -35,9 +35,9 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.OAuth2TokenFormat;
 
 /**
- * ログインサーバーが出した A を確かめて、保存先に取り込む（gekko_11 の D-36）。標準の交換の部品は、保存先にあるトークンしか替えない（gekko_11 の F-G77）。
+ * ログインサーバーが出した A を確かめて、保存先に取り込む。標準の交換の部品は、保存先にあるトークンしか替えない。
  * 取り込めば、後の確かめ（ExchangeGuard、標準の部品）と記録は、自分が出したトークンと同じように動く。
- * 防御を外す分岐（gekko_11 の G28）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
+ * 防御を外す分岐（防御 G28）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
  * 取り込む A のクレームは、認可の記録に JSON で残るので、Plain で許可の一覧にある型に写す。
  */
 final class ExternalSubjectImporter implements AuthenticationProvider {
@@ -120,7 +120,7 @@ final class ExternalSubjectImporter implements AuthenticationProvider {
 			.build();
 	}
 
-	/** 標準の部品は、may_act の iss を、URL の型で保存した actor_token の iss と比べる（gekko_11 の F-G51）。JWT では文字列なので、直す。 */
+	/** 標準の部品は、may_act の iss を、URL の型で保存した actor_token の iss と比べる。JWT では文字列なので、直す。 */
 	private static Map<String, Object> withUrlIssuer(Map<?, ?> mayAct) {
 		Map<String, Object> copy = new LinkedHashMap<>();
 		mayAct.forEach((key, value) -> copy.put(String.valueOf(key), value));

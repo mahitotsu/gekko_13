@@ -3,11 +3,11 @@ package jp.gekko13.insurerlogin;
 import java.util.function.Predicate;
 
 /**
- * 防御が有効か。gekko_13 では、常に有効のままである。gekko_11 の vulnerable の版の差し替え（gekko_11 の D-24）は写していない。
+ * 防御が有効か。gekko_13 では、常に有効のままである。gekko_11 の vulnerable の版の差し替えは写していない。
  */
 public final class Defenses {
 
-	/** ログインサーバーで外せる防御（scenarios の 2-3）。 */
+	/** ログインサーバーで外せる防御（防御の番号は docs/knowledge/scenarios.md）。 */
 	public static final String AUD_ONE = "G3a";
 
 	public static final String SHORT_TTL = "G3b";

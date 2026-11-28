@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# 監査サービス（Go。段 D の D1-a2-3）のイメージ。ビルドする側の CPU（BUILDPLATFORM）で、動かす側の CPU 向けに作る（CGO_ENABLED=0）。
-# arm64 のイメージも、エミュレーションなしで作れる。試験（go vet、go test）もここで回す。土台は、シェルのない distroless の static。
+# 監査サービス（Go。フェーズ D の D1-a2-3）のイメージ。ビルドする側の CPU（BUILDPLATFORM）で、動かす側の CPU 向けに作る（CGO_ENABLED=0）。
+# arm64 のイメージも、エミュレーションなしで作れる。テスト（go vet、go test）もここで回す。土台は、シェルのない distroless の static。
 FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 ARG TARGETARCH
 WORKDIR /src

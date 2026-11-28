@@ -5,12 +5,12 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * 保険会社のシステムの設定（段 D の D1-a2-2）。
+ * 保険会社のシステムの設定（フェーズ D の D1-a2-2）。
  *
  * @param trustDomain SPIFFE の信頼ドメイン
  * @param issuer 受け取るトークン C の発行者（認可サーバー）
  * @param authUrl 認可サーバー。SVID の mTLS で、相手の SPIFFE ID を確かめて呼ぶ
- * @param customerAppUrl 顧客のアプリの直送の受け口。SVID の mTLS で、相手の SPIFFE ID を確かめて呼ぶ
+ * @param customerAppUrl 顧客のアプリの直送のエンドポイント。SVID の mTLS で、相手の SPIFFE ID を確かめて呼ぶ
  * @param rpId passkey の RP ID
  * @param origins 署名した画面の origin（顧客のアプリ）
  */

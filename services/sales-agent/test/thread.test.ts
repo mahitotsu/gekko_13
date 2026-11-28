@@ -18,7 +18,7 @@ function fakeMcp(calls: Calls) {
 }
 
 /**
- * 1 回分を進める。会話の中身を JSON にして読み直すので、回ごとに別のタスクが受けた場合と同じになる（段 D の D1-a3。判断 55）。
+ * 1 回分を進める。会話の中身を JSON にして読み直すので、回ごとに別のタスクが受けた場合と同じになる（フェーズ D の D1-a3。判断 55）。
  * text は顧客の文、answer は待っている画面側の道具への答え。
  */
 async function turn(data: ThreadData, input: { text: string } | { answer: string }, calls: Calls) {
@@ -41,7 +41,7 @@ const toolCall = (items: Record<string, any>[]) => ({
   args: JSON.parse(items.find((e) => e.type === "TOOL_CALL_ARGS")?.delta ?? "{}"),
 });
 
-describe("振返りと推奨の理由（gekko_11 の P-17）", () => {
+describe("振返りと推奨の理由", () => {
   it("最初の文を当初の意向として残し、理由を提示に足す", () => {
     const t = new Thread(newThreadData("th-review", "alice"));
     t.tell("年に 80 万円ほしい");
@@ -74,7 +74,7 @@ describe("振返りと推奨の理由（gekko_11 の P-17）", () => {
   });
 });
 
-describe("台本の会話（AG-UI のイベント）", () => {
+describe("スクリプトの会話（AG-UI のイベント）", () => {
   it("質問 → 案 → 意向確認書面 → 申込書 → 提出の順に、画面側の道具を呼び、回ごとに別のタスクが続けられる", async () => {
     const calls: Calls = [];
     let r = await turn(newThreadData("th-1", "alice"), { text: "老後に備えたい" }, calls);
@@ -145,7 +145,7 @@ describe("台本の会話（AG-UI のイベント）", () => {
   });
 });
 
-describe("会話の記録（gekko_11 の D-32）", () => {
+describe("会話の記録", () => {
   it("トークン、署名の値、提示の JWS を伏せる", () => {
     const out = redact({ application: { plan: { id: "fixed-60" }, intentSignature: "sig" }, assertion: { response: { signature: "s" } }, offerJws: "jws", text: "老後に備えたい" }) as Record<string, any>;
     expect(out).toEqual({ application: { plan: { id: "fixed-60" }, intentSignature: "（伏せた）" }, assertion: "（伏せた）", offerJws: "（伏せた）", text: "老後に備えたい" });

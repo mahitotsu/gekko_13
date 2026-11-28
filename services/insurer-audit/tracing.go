@@ -1,6 +1,6 @@
 package main
 
-// トレース（D1-a2 の残り、段 T）。OTEL_EXPORTER_OTLP_ENDPOINT がなければ、何もしない。
+// トレース（D1-a2 の残り、ステップ T）。OTEL_EXPORTER_OTLP_ENDPOINT がなければ、何もしない。
 // 本文とヘッダーは取らない。送信は裏で行い、届かなくても、サービスは止めない。監査の証拠にはしない。
 
 import (

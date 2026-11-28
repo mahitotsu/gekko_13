@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 事務サービス（Python）の試験と lint を、Docker の Python 3.12 で回す（ホストに Python の依存を入れない）。npm test が回す。
+# 事務サービス（Python）のテストと lint を、Docker の Python 3.12 で回す（ホストに Python の依存を入れない）。npm test が回す。
 # 共通の例（packages/token-guard/vectors）も読むので、リポジトリ全体を渡す。キャッシュのファイルは作らない。
 set -euo pipefail
 cd "$(dirname "$0")/.."

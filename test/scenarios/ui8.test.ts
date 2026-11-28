@@ -1,6 +1,6 @@
-// 段 D の D1-b: 画面のシナリオ 8（gekko_11 の test/ui/scenarios.test.ts の 8 と、その補足を写して直した）。
+// フェーズ D の D1-b: 画面のシナリオ 8（gekko_11 の test/ui/scenarios.test.ts の 8 と、その補足を写して直した）。
 // 乗っ取られた営業 AI エージェントが、保険会社が示していない案を、本物の提示の案の一覧に足して画面に出す。返答は、ブラウザに届く手前で
-// 書き換えて作る（gekko_11 の D-28）。顧客のアプリが提示の署名を確かめれば（G22）、偽の案は画面に出ず、すり替えの知らせが出る。
+// 書き換えて作る。顧客のアプリが提示の署名を確かめれば（G22）、偽の案は画面に出ず、すり替えの知らせが出る。
 // 画面の操作は browser.ts にある（ui24.test.ts と共通）。
 import { describe, expect, it } from "vitest";
 import { auditReport, chat, open, rewriteTool, shownPlanIds, TARGET } from "./browser.ts";

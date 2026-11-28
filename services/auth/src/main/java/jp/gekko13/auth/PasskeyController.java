@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 利用者の passkey を、ログインサーバーから読んで取り次ぐ。登録は、ログインサーバーが持つ（gekko_11 の D-42）。
- * 本人には、自分の passkey の一覧を返す（gekko_11 の D-43）。保険会社のシステムには、利用者の passkey の公開鍵を渡す（gekko_11 の D-1、G13）。
+ * 利用者の passkey を、ログインサーバーから読んで取り次ぐ。登録は、ログインサーバーが持つ。
+ * 本人には、自分の passkey の一覧を返す。保険会社のシステムには、利用者の passkey の公開鍵を渡す（G13）。
  * 公開鍵の参照は、保険会社のシステムの SPIFFE ID だけが行える。
  */
 @RestController
@@ -28,7 +28,7 @@ class PasskeyController {
 		this.directory = directory;
 	}
 
-	/** ログインした本人の passkey の一覧（gekko_11 の D-43）。顧客のアプリの BFF が、ログインの直後に P で読む。公開鍵は返さない。 */
+	/** ログインした本人の passkey の一覧。顧客のアプリの BFF が、ログインの直後に P で読む。公開鍵は返さない。 */
 	@GetMapping("/passkeys/mine")
 	ResponseEntity<?> myPasskeys(Principal user) {
 		try {

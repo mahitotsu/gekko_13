@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # gekko13 の検証のネットワークと、SPIRE server の状態を置く EFS。IPv6 を軸にし、NAT ゲートウェイも VPC エンドポイントも置かない（固定費を出さない）。
 # サブネットはプライベートにする。IGW への経路を持たず、外へは Egress-only のインターネットゲートウェイ（EIGW）から IPv6 で出る。
-# 外からは、入口のリバースプロキシ（Web Functions。段 D の D0-b）が NetworkConnector で VPC に置く ENI からだけ受ける。サブネットは 2 つの AZ に 1 つずつ。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+# 外からは、入口のリバースプロキシ（Web Functions。フェーズ D の D0-b）が NetworkConnector で VPC に置く ENI からだけ受ける。サブネットは 2 つの AZ に 1 つずつ。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/knowledge/README.md）。
 Description: >-
   gekko13 network and the EFS that holds SPIRE server state. IPv6 first, with no NAT gateway and no VPC endpoints (no fixed monthly cost).
   Subnets are private: no route to the internet gateway; egress goes over IPv6 through an egress-only internet gateway.
@@ -53,7 +53,7 @@ Resources:
       VpcId: !Ref Vpc
       InternetGatewayId: !Ref InternetGateway
 
-  # 1 つめの AZ のサブネット。段 A（1 AZ）は、ここだけにインスタンスを置く。IPv6 で外へ出る。
+  # 1 つめの AZ のサブネット。フェーズ A（1 AZ）は、ここだけにインスタンスを置く。IPv6 で外へ出る。
   # 公開 IPv4 を自動で付けない（付けると 1 時間ごとに課金される）。
   Subnet:
     Type: AWS::EC2::Subnet
@@ -72,7 +72,7 @@ Resources:
       EnableDns64: false
       Tags: [{ Key: Name, Value: !Ref Prefix }]
 
-  # 2 つめの AZ のサブネット。段 B（マルチ AZ）でインスタンスを置く。段 A では EFS のマウントターゲットだけがある。
+  # 2 つめの AZ のサブネット。フェーズ B（マルチ AZ）でインスタンスを置く。フェーズ A では EFS のマウントターゲットだけがある。
   Subnet2:
     Type: AWS::EC2::Subnet
     DependsOn: Ipv6Block
@@ -165,7 +165,7 @@ Resources:
       ToPort: 65535
       Description: members of this group only
 
-  # 段 D の D0-b: 入口のリバースプロキシ（Web Functions）が、NetworkConnector で VPC に ENI を置き、インスタンスのタスクへ送る。
+  # フェーズ D の D0-b: 入口のリバースプロキシ（Web Functions）が、NetworkConnector で VPC に ENI を置き、インスタンスのタスクへ送る。
   # リバースプロキシのグループは何も受けず、インスタンスの動的なポート（bridge のタスクのエンドポイント）と、VPC の DNS へだけ出る。
   # VPC の DNS（Amazon が用意する名前の解決）への通信は、グループの規則に依らず通る（AWS の資料）。規則は、出口を明示するために書く。
   EntrySecurityGroup:
@@ -201,7 +201,7 @@ Resources:
       ToPort: 65535
       Description: entry relay only
 
-  # awsvpc の Keycloak のタスク（段 D の D1-a1）は、タスクの IP の 8080 で受ける。ENI はインスタンスのグループを使う
+  # awsvpc の Keycloak のタスク（フェーズ D の D1-a1）は、タスクの IP の 8080 で受ける。ENI はインスタンスのグループを使う
   HostIngressFromEntryKeycloak:
     Type: AWS::EC2::SecurityGroupIngress
     Metadata:
@@ -269,7 +269,7 @@ Outputs:
   VpcId: { Value: !Ref Vpc }
   RouteTableId: { Value: !Ref RouteTable }
   SubnetId: { Value: !Ref Subnet }
-  # 段 A は 1 つめだけ、段 B は 2 つとも使う
+  # フェーズ A は 1 つめだけ、フェーズ B は 2 つとも使う
   SubnetIds: { Value: !Join [",", [!Ref Subnet, !Ref Subnet2]] }
   HostSecurityGroupId: { Value: !Ref HostSecurityGroup }
   EntrySecurityGroupId: { Value: !Ref EntrySecurityGroup }

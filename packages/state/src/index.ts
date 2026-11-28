@@ -1,11 +1,11 @@
-// サービスの状態の置き場所（段 D の D1-a3。判断 53〜55）。2 つのタスクが同じ状態を読むよう、共有のデータベース（AWS では Aurora）に置く。
+// サービスの状態の置き場所（フェーズ D の D1-a3。判断 53〜55）。2 つのタスクが同じ状態を読むよう、共有のデータベース（AWS では Aurora）に置く。
 // 顧客のアプリ（セッション、ログインの途中の情報、受信箱）と、営業 AI エージェント（会話）が使う。
 // - キーは、Cookie の値や会話の ID の SHA-256 にする（データベースが漏れても、セッションを乗っ取れない）。
 // - 暗号鍵（STATE_KEY、16 進で 32 バイト）を渡したときは、中身を AES-256-GCM で暗号化し、種類とキーを付加データにする
 //   （データベースだけが漏れても、暗号文しか出ない。行を別のキーへ写しても、復号できない）。顧客のアプリは必ず渡す（判断 54）。
 //   AWS では aws/deploy.sh が一度だけ作って SSM に置き、ECS が渡す。
 // - 受信箱: 保険会社のシステムからの直送と、画面の読み取りが、別のタスクに当たるので、同じく共有のデータベースに置く。
-// 試験では、メモリの実装（memoryState）を使う。
+// テストでは、メモリの実装（memoryState）を使う。
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
@@ -53,7 +53,7 @@ export function sealer(hexKey: string) {
   };
 }
 
-/** 試験のための、メモリの実装。暗号化はしない。 */
+/** テストのための、メモリの実装。暗号化はしない。 */
 export function memoryState(): StateStore {
   const rows = new Map<string, { value: string; expiresAt: number }>();
   const inbox = new Map<string, string[]>();
@@ -194,7 +194,7 @@ export async function pgState(env: NodeJS.ProcessEnv = process.env, opts: { seal
   };
 }
 
-/** 動いている置き場所。各サービスの main.ts が起動のときに pgState を渡す。試験では、渡さなければメモリの実装になる。 */
+/** 動いている置き場所。各サービスの main.ts が起動のときに pgState を渡す。テストでは、渡さなければメモリの実装になる。 */
 let store: StateStore = memoryState();
 export const useState = (s: StateStore) => (store = s);
 export const state = () => store;

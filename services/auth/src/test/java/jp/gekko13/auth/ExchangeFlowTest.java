@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * 段 0 の Q1 と Q2 を、TLS の層を除いて確かめる。証明書は、TLS の層が確かめた後の形（要求の属性）で渡す。
+ * トークンの交換と、送り手の鍵への結び付けを、TLS の層を除いて確かめる。証明書は、TLS の層が確かめた後の形（要求の属性）で渡す。
  * A（DPoP）→ B（営業 AI エージェントの証明書）→ C（事務サービスの証明書）と結び直し、act を積む。
  */
 class ExchangeFlowTest extends AuthTestSupport {
@@ -135,7 +135,7 @@ class ExchangeFlowTest extends AuthTestSupport {
 		// 事務サービスが、営業 AI エージェント宛ての A を替える
 		assertThat(refusal(INSURER_MCP, "insurer-mcp", a, mcpActor, "insurer-backend"))
 			.contains("subject_token is not addressed to the requester");
-		// 営業 AI エージェントが、段を飛ばして保険会社のシステム宛てを求める
+		// 営業 AI エージェントが、ホップを飛ばして保険会社のシステム宛てを求める
 		assertThat(refusal(SALES_AGENT, "sales-agent", a, salesActor, "insurer-backend"))
 			.contains("audience is not allowed for the requester");
 		// actor_token がない

@@ -1,8 +1,8 @@
 package main
 
-// SVID（spiffe-helper が書くファイル）で、相手の SPIFFE ID を確かめて mTLS で呼ぶ（段 D の D1-a2-3）。
+// SVID（spiffe-helper が書くファイル）で、相手の SPIFFE ID を確かめて mTLS で呼ぶ（フェーズ D の D1-a2-3）。
 // gekko_11 では Envoy が SVID で mTLS をかけた。gekko_13 では、SPIFFE の公式の部品（go-spiffe）の tlsconfig で、
-// 相手の SPIFFE ID を握手の中で確かめる。agent のソケットは渡さないので、ファイルを読み直す源を作る。
+// 相手の SPIFFE ID をハンドシェイクの中で確かめる。agent のソケットは渡さないので、ファイルを読み直す源を作る。
 
 import (
 	"crypto/tls"
@@ -95,7 +95,7 @@ func (s *FileSVID) Client(expected spiffeid.ID, timeout time.Duration) *http.Cli
 	return &http.Client{Timeout: timeout, Transport: retryGet{traceTransport(&http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true})}}
 }
 
-// retryGet は、本文のない GET を、応答が届く前に失敗したら、最大 6 回まで、間を 0.3 秒ずつ延ばして送り直す（段 D の D1-a3。止まったタスクへのつなぎを、
+// retryGet は、本文のない GET を、応答が届く前に失敗したら、最大 6 回まで、間を 0.3 秒ずつ延ばしてリトライする（フェーズ D の D1-a3。止まったタスクへの接続を、
 // Service Connect は救いきれなかった。2026-11-23 の AWS）。監査サービスの呼び出しは、保険会社のシステムの記録の読み取りだけである。
 type retryGet struct{ next http.RoundTripper }
 

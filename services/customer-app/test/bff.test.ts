@@ -7,7 +7,7 @@ beforeAll(() => {
   Object.assign(process.env, { ISSUER: "http://login.test/realms/insurer", APP_ORIGIN: "http://app.test" });
 });
 
-describe("BFF（gekko_11 の D-41）", () => {
+describe("BFF", () => {
   it("ログインは、BFF が機密クライアントとして、PKCE、state、nonce、取決めの範囲を付けて送り、途中の状態は HttpOnly の Cookie にだけ置く", async () => {
     const res = await createApp().request("/bff/login");
     expect(res.status).toBe(302);
@@ -25,7 +25,7 @@ describe("BFF（gekko_11 の D-41）", () => {
     expect(cookie).toMatch(/SameSite=Strict/);
   });
 
-  it("この端末で初めてのログインでは、ログインサーバーに passkey の登録を頼み、端末の受信箱の番号を途中の状態に持つ（gekko_11 の D-42、D-26）", async () => {
+  it("この端末で初めてのログインでは、ログインサーバーに passkey の登録を頼み、端末の受信箱の番号を途中の状態に持つ", async () => {
     const inbox = "A".repeat(22);
     const first = new URL((await createApp().request(`/bff/login?inbox=${inbox}&register=1`)).headers.get("location")!);
     expect(first.searchParams.get("kc_action")).toBe("webauthn-register-passwordless");
@@ -33,7 +33,7 @@ describe("BFF（gekko_11 の D-41）", () => {
     expect(again.searchParams.has("kc_action")).toBe(false);
   });
 
-  it("passkey の削除は、ログインサーバーの中の ID（UUID）のときだけ頼み、ほかの値はログインサーバーに渡さない（gekko_11 の D-43）", async () => {
+  it("passkey の削除は、ログインサーバーの中の ID（UUID）のときだけ頼み、ほかの値はログインサーバーに渡さない", async () => {
     const ref = "0f8fad5b-d9cb-469f-a165-70867728950e";
     const ok = new URL((await createApp().request(`/bff/login?delete=${ref}`)).headers.get("location")!);
     expect(ok.searchParams.get("kc_action")).toBe(`delete_credential:${ref}`);
@@ -41,7 +41,7 @@ describe("BFF（gekko_11 の D-41）", () => {
     expect(bad.searchParams.has("kc_action")).toBe(false);
   });
 
-  it("passkey の登録の結果は、ログインサーバーが付けた値だけを信じ、値がないか分からなければ失敗とみなす（gekko_11 の D-42）", () => {
+  it("passkey の登録の結果は、ログインサーバーが付けた値だけを信じ、値がないか分からなければ失敗とみなす", () => {
     expect([passkeyResult("success"), passkeyResult("cancelled"), passkeyResult("error"), passkeyResult(null), passkeyResult("x")]).toEqual(["success", "cancelled", "error", "error", "error"]);
   });
 
@@ -70,7 +70,7 @@ describe("BFF（gekko_11 の D-41）", () => {
     expect(res.headers.get("location")).toMatch(/^\/\?login_error=/);
   });
 
-  it("サインアウトでは、確かめられる ID トークンだけを示す（gekko_11 の D-33）", async () => {
+  it("サインアウトでは、確かめられる ID トークンだけを示す", async () => {
     const { privateKey, publicKey } = await generateKeyPair("RS256");
     const jwks = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "k", alg: "RS256" }] });
     const good = await new SignJWT({ sub: "alice" }).setProtectedHeader({ alg: "RS256", kid: "k" }).sign(privateKey);
@@ -80,7 +80,7 @@ describe("BFF（gekko_11 の D-41）", () => {
     expect(new URL(await logoutUrl(undefined, jwks)).searchParams.get("post_logout_redirect_uri")).toBe("http://app.test/");
   });
 
-  it("ログインサーバーへ送るとき、送り先の origin だけを替え、Host は元の名前のまま付ける", async () => {
+  it("ログインサーバーへ送るとき、転送先の origin だけを替え、Host は元の名前のまま付ける", async () => {
     const { createServer } = await import("node:http");
     const server = createServer((req, res) => res.end(JSON.stringify({ host: req.headers.host, path: req.url })));
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

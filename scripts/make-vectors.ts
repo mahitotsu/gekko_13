@@ -1,7 +1,7 @@
-// サービスのトークンの確かめの、共通の試験の例を作る（段 D の D1-a2-2）。
-// 同じ例を、TypeScript（packages/token-guard）、Python（事務サービス）、Java（保険会社のシステム）の試験が読み、
-// 3 つの確かめが同じ判定をすることを確かめる（docs/design-decisions.md）。
-// 鍵は、例を作るたびに新しく作る試験の専用のもので、どのサービスの鍵でもない。公開鍵だけを例に入れる。
+// サービスのトークンの確かめの、共通のテストの例を作る（フェーズ D の D1-a2-2）。
+// 同じ例を、TypeScript（packages/token-guard）、Python（事務サービス）、Java（保険会社のシステム）のテストが読み、
+// 3 つの確かめが同じ判定をすることを確かめる（docs/knowledge/README.md）。
+// 鍵は、例を作るたびに新しく作るテストの専用のもので、どのサービスの鍵でもない。公開鍵だけを例に入れる。
 // 使い方: node scripts/make-vectors.ts（packages/token-guard/vectors/service-token.json を書き直す）
 import { writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";

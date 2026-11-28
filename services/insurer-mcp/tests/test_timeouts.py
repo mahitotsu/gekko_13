@@ -1,5 +1,5 @@
-"""待ちと送り直し（段 D の D1-a3）。握手で黙る相手は、握手の待ちで見切って送り直す。保険会社のシステムに届かなければ、
-送り直してよい失敗として返す。"""
+"""タイムアウトとリトライ（フェーズ D の D1-a3）。ハンドシェイクで黙る相手は、ハンドシェイクのタイムアウトで見切ってリトライする。保険会社のシステムに届かなければ、
+リトライしてよい失敗として返す。"""
 
 import asyncio
 import json
@@ -13,7 +13,7 @@ from insurer_mcp.tls import BeforeTls, HandshakeTimeout, mtls_request
 
 
 async def test_silent_handshake_is_cut_by_the_handshake_timeout_and_retried(capsys):
-    # TCP はつながるが、TLS の握手で何も返さない相手（止まったタスクへ向かった Service Connect の中継と同じ見え方）
+    # TCP はつながるが、TLS のハンドシェイクで何も返さない相手（止まったタスクへ向かった Service Connect の中継と同じ見え方）
     server = await asyncio.start_server(lambda r, w: None, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
     ctx = ssl.create_default_context()
@@ -41,7 +41,7 @@ async def test_backend_unreachable_is_returned_as_a_retryable_failure(monkeypatc
 
 
 async def test_cut_before_tls_is_retried_beyond_attempts_until_the_budget(capsys):
-    # 握手の前に切る相手（起こした直後の Service Connect と同じ見え方）。POST でも、回数を超えて、上限の時間まで送り直す（段 S）
+    # ハンドシェイクの前に切る相手（起動した直後の Service Connect と同じ見え方）。POST でも、回数を超えて、上限の時間までリトライする（ステップ S）
     async def cut(reader, writer):
         writer.close()
 

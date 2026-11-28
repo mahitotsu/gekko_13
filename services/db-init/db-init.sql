@@ -1,8 +1,8 @@
--- 共有の保存先（段 D の D1-a1）に、サービスごとのデータベースとロールを作る。何度流しても同じ結果になる。
+-- 共有の保存先（フェーズ D の D1-a1）に、サービスごとのデータベースとロールを作る。何度流しても同じ結果になる。
 -- 管理者で流す。AWS（Aurora）では SPIRE server のタスクの db-init のコンテナ（services/db-init）が、手元では local/up.sh が流す。
 -- ロールのパスワードは、psql の変数で渡す（AWS では aws/deploy.sh が作って SSM に置き、ECS が渡す）。流すたびに付け直す。
 -- 2 つのタスクが同時に流しても失敗しないよう、セッションのアドバイザリーロックで順番にする（psql の 1 つのセッションで流す）。
--- D1-a3 で、主の流れのサービス（backend は保険会社のシステム、customer_app、sales_agent、audit）を足した。
+-- D1-a3 で、メインフローのサービス（backend は保険会社のシステム、customer_app、sales_agent、audit）を足した。
 -- 使い方: psql -v ON_ERROR_STOP=1 -v spire_password=... -v keycloak_password=... -v auth_password=... -v backend_password=...
 --   -v customer_app_password=... -v sales_agent_password=... -v audit_password=... -f services/db-init/db-init.sql
 SELECT pg_advisory_lock(7231000);

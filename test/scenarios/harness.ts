@@ -1,4 +1,4 @@
-// 段 D の攻撃のシナリオ（D1 の d1.test.ts、D2 の d2.test.ts）が共通に使う、シナリオの型と補助。gekko_11 の test/cluster/scenarios.test.ts から写して直した。
+// フェーズ D の攻撃のシナリオ（D1 の d1.test.ts、D2 の d2.test.ts）が共通に使う、シナリオの型と補助。gekko_11 の test/cluster/scenarios.test.ts から写して直した。
 // gekko_13 は防御を外す版を持たないので、各シナリオで「防御が全てあれば、被害は出ない」だけを確かめる（持ち主の決定、2026-11-27）。
 // あわせて、攻撃に返った応答（状態と誤りの文）を記録する。どの防御で止まったかは、その応答と各サービスのログから読み、findings に書く。
 // 記録は SCENARIO_OUT（既定 local/run/scenarios/<時刻>.jsonl）に 1 件 1 行で書く。
@@ -36,7 +36,7 @@ function summary(r: unknown): Json {
 export const record = (entry: Json) => appendFileSync(OUT, `${JSON.stringify({ ...entry, at: new Date().toISOString() })}\n`);
 
 // ---- シナリオの型 ----
-// defenses: gekko_11 の scenarios の 3 章の「止める防御」（どれか 1 つでもあれば被害が出ない）。記録のために持つ。
+// defenses: シナリオの表（docs/knowledge/scenarios.md）の「止める防御」（どれか 1 つでもあれば被害が出ない）。記録のために持つ。
 // note: 判定の裏づけになる値（応答のほかに残すもの）。トークンそのものは入れない。
 export function scenario<C>(
   n: number,

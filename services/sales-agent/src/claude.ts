@@ -1,4 +1,4 @@
-// 営業 AI エージェントの頭脳を本物の Claude にする（D1-a2 の残り、段 C。gekko_11 の claude.ts を写して直した）。Claude Agent SDK で、
+// 営業 AI エージェントの頭脳を本物の Claude にする（D1-a2 の残り、フェーズ C。gekko_11 の claude.ts を写して直した）。Claude Agent SDK で、
 // 持ち主の claude.ai のサブスクリプションのトークン（CLAUDE_CODE_OAUTH_TOKEN）で動く。持ち主だけが使う検証に限る（人に使わせるなら API キーにする）。
 // 回の区切り: 画面側の道具（顧客への質問と書類の提示）を Claude が呼ぶと、PreToolUse のフックが defer を返し、番が tool_deferred で終わる。
 // そのとき Thread.frontend で画面へ出し、顧客の答えを待つ。答えは次の回に届き、どのタスクでも、保存した会話から再開して、フックが allow を返し、
@@ -68,7 +68,7 @@ export function turnStore(saved: ClaudeState["transcript"]) {
       const k = JSON.stringify(key);
       const list = (entries[k] ??= []);
       const seen = new Set(list.map((e) => e.uuid).filter(Boolean));
-      // 送り直された分は、uuid で重ねない（資料の勧め）
+      // リトライされた分は、uuid で重ねない（資料の勧め）
       for (const e of batch as Record<string, unknown>[]) {
         if (e.uuid && seen.has(e.uuid)) continue;
         if (e.uuid) seen.add(e.uuid);

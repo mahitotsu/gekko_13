@@ -1,10 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # gekko13 の入口の CloudFront のディストリビューション。ディストリビューションの既定のドメイン（dXXXX.cloudfront.net）を、パスキーの RP ID にする。
 # ディストリビューションを作り直すと名前が変わり、登録したパスキーが使えなくなるので、スタックを消してもディストリビューションは残す（DeletionPolicy: Retain）。
-# 送り先は、入口のリバースプロキシ（aws/entry.yaml の Web Functions）のエンドポイント 1 つ（段 D の D0-b）。振り分けはリバースプロキシがパスでする。
+# 転送先は、入口のリバースプロキシ（aws/entry.yaml の Web Functions）のエンドポイント 1 つ（フェーズ D の D0-b）。振り分けはリバースプロキシがパスでする。
 # CloudFront は OAC でリクエストに署名し、リバースプロキシのリソースポリシーが、このディストリビューションからの呼び出しだけを許す。
 # リバースプロキシには固定費がないので、使わない間もディストリビューションは止めない（インスタンスとタスクを 0 にするだけ。D0 の Parked はやめた）。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/knowledge/README.md）。
 Description: >-
   gekko13 entry CloudFront distribution. Its default domain (dXXXX.cloudfront.net) becomes the passkey RP ID,
   so the distribution is retained even if the stack is deleted. The single origin is the endpoint of the entry relay
@@ -30,8 +30,8 @@ Parameters:
     Description: Domain name of the relay endpoint (gekko13-entry output EndpointDomainName)
 
 Resources:
-  # Web Functions の送り先は、種類 lambda、署名の仕方 always-amz-auth にする（Lambda の資料、gekko_12 の実測 3-8）。
-  # always にすると、ディストリビューションの更新が「Lambda-Web origins require always-amz-auth signing behavior」で拒まれた（docs/findings.md）
+  # Web Functions のオリジンは、種類 lambda、署名の仕方 always-amz-auth にする（Lambda の資料。docs/knowledge/findings/5-5.md）。
+  # always にすると、ディストリビューションの更新が「Lambda-Web origins require always-amz-auth signing behavior」で拒まれた（docs/knowledge/README.md）
   EntryOac:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -42,8 +42,8 @@ Resources:
         SigningBehavior: always-amz-auth
         SigningProtocol: sigv4
 
-  # キャッシュはしない（CachingDisabled）。送り先には、Host を除く利用者の値を渡す（AllViewerExceptHostHeader）。
-  # Web Functions は、Host がエンドポイントの名前でないリクエストを拒むので、Host は送らない（gekko_12 の実測 3-8）。
+  # キャッシュはしない（CachingDisabled）。転送先には、Host を除く利用者の値を渡す（AllViewerExceptHostHeader）。
+  # Web Functions は、Host がエンドポイントの名前でないリクエストを拒むので、Host は送らない（前の試作で確かめた）。
   Distribution:
     Type: AWS::CloudFront::Distribution
     DeletionPolicy: Retain

@@ -23,15 +23,15 @@ import org.springframework.security.oauth2.server.authorization.token.JwtEncodin
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 
 /**
- * トークンの形を整える。cnf と act は、標準の customizer が先に書く（gekko_11 の F-G49）。ここでは次を書く。
+ * トークンの形を整える。cnf と act は、標準の customizer が先に書く。ここでは次を書く。
  * <ul>
  * <li>typ を at+jwt にする（RFC 9068）</li>
  * <li>aud を、トークンを受け取るサービスにする（交換では求めた宛先）</li>
- * <li>受け取るサービスが替える窓口なら、may_act にそのサービスを入れる（D-7 の手順 3）</li>
+ * <li>受け取るサービスが替える窓口なら、may_act にそのサービスを入れる（替えるホップの手順の 3。全ホップで、トークンを送り手の鍵に結ぶ）</li>
  * <li>取決めの範囲（authorization_details）と、確認済みの属性（verified_claims）を、出されたトークンから引き継ぐ</li>
  * </ul>
- * A と ID トークンは、ログインサーバーが出す（gekko_11 の D-35）。
- * 防御を外す分岐（gekko_11 の G3a、G3b、G3d、G3e）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
+ * A と ID トークンは、ログインサーバーが出す。
+ * 防御を外す分岐（防御 G3a、G3b、G3d、G3e）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
  * 入れる値は、認可の記録に JSON で残るので、Plain で許可の一覧にある型に写す。
  */
 final class TokenShapeCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
@@ -143,7 +143,7 @@ final class TokenShapeCustomizer implements OAuth2TokenCustomizer<JwtEncodingCon
 
 	/**
 	 * 標準の交換の部品は、may_act の iss を、保存した actor_token の iss と Objects.equals で比べる。
-	 * 保存した iss は URL の型になるので、may_act の iss も URL の型で入れる。JWT では文字列になる（gekko_11 の F-G51）。
+	 * 保存した iss は URL の型になるので、may_act の iss も URL の型で入れる。JWT では文字列になる。
 	 */
 	private static URL issuer(JwtEncodingContext context) {
 		try {

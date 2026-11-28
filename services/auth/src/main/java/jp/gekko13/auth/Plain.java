@@ -8,9 +8,9 @@ import java.util.Map;
 
 /**
  * 認可の記録に入れる値を、Jackson の許可の一覧にある型（ArrayList、LinkedHashMap）に写す。
- * 認可の記録はデータベースに JSON で置き（段 D の D1-a1）、読み戻すときに Spring Security が許可の一覧で型を確かめる。
+ * 認可の記録はデータベースに JSON で置き（フェーズ D の D1-a1）、読み戻すときに Spring Security が許可の一覧で型を確かめる。
  * List.of、Map.of、JWT の部品が作る Map の型は一覧になく、読み戻せずに交換が失敗する。Long も一覧にない（JSON の数で読み戻せる
- * Integer にする）。試験（H2 に書いて読み戻す）で確かめた。
+ * Integer にする）。テスト（H2 に書いて読み戻す）で確かめた。
  */
 final class Plain {
 

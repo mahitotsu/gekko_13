@@ -3,9 +3,9 @@ import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { mtlsFetch, type SvidSource } from "../src/index.ts";
 
-describe("握手の待ち（段 D の D1-a3）", () => {
-  it("TCP はつながるが握手で黙る相手は、握手の待ちで見切って送り直し、段と経過をログに出す", async () => {
-    // 止まったタスクへ向かった Service Connect の中継と同じ見え方: つながるが、TLS の握手に何も返さない
+describe("ハンドシェイクのタイムアウト（フェーズ D の D1-a3）", () => {
+  it("TCP はつながるがハンドシェイクで黙る相手は、ハンドシェイクのタイムアウトで見切ってリトライし、段階と経過をログに出す", async () => {
+    // 止まったタスクへ向かった Service Connect の中継と同じ見え方: つながるが、TLS のハンドシェイクに何も返さない
     const sockets: Socket[] = [];
     const server = createServer((s) => void sockets.push(s));
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -27,8 +27,8 @@ describe("握手の待ち（段 D の D1-a3）", () => {
     ]);
   });
 
-  it("握手の前に切られ続けるときは、回数に依らず、合わせて約 10 秒まで送り直す（段 S）", async () => {
-    // 起こした直後の Service Connect と同じ見え方: つながるが、握手の前に切られる
+  it("ハンドシェイクの前に切られ続けるときは、回数に依らず、合わせて約 10 秒までリトライする（ステップ S）", async () => {
+    // 起動した直後の Service Connect と同じ見え方: つながるが、ハンドシェイクの前に切られる
     const server = createServer((s) => s.destroy());
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as AddressInfo).port;
@@ -40,7 +40,7 @@ describe("握手の待ち（段 D の D1-a3）", () => {
     spy.mockRestore();
     server.close();
     const lines = logs.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l.ev === "call_retry");
-    // 回数の上限（2）を超えて、上限の時間（2 秒）まで送り直した。POST でも送り直す。どれも握手の前
+    // 回数の上限（2）を超えて、上限の時間（2 秒）までリトライした。POST でもリトライする。どれもハンドシェイクの前
     expect(lines.length).toBeGreaterThan(2);
     expect(lines.every((l) => l.phase === "handshake")).toBe(true);
     expect(lines.at(-1)?.retried).toBe(false);

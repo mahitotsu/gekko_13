@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CloudFormation のテンプレートに、ASCII 以外の文字がないかを確かめる。
-# CloudFormation は、受け取ったテンプレートの ASCII 以外の文字を「?」に置き換える（docs/findings.md）。
+# CloudFormation は、受け取ったテンプレートの ASCII 以外の文字を「?」に置き換える（docs/knowledge/README.md）。
 # 日本語は、行の先頭が # のコメントにだけ書いてよい。コメントは AWS の上では化けるが、正本はリポジトリにある。
 set -euo pipefail
 cd "$(dirname "$0")/.."

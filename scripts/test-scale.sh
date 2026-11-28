@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# aws/lib.sh と aws/scale.sh の試験（段 4、判断 61）。aws を偽物に差し替え、AWS には触れない。
+# aws/lib.sh と aws/scale.sh のテスト（ステップ 4、判断 61）。aws を偽物に差し替え、AWS には触れない。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
@@ -71,7 +71,7 @@ setup true 2; echo UPDATE_ROLLBACK_COMPLETE > "$T/gekko13-flow.status"
 ! aws/scale.sh down >/dev/null 2>"$T/err" || fail "更新が戻されたのに進んだ"; ! grep -q set-desired-capacity "$T/calls" || fail "戻されたのに台を 0 にした"
 ok "この回に更新したスタックが戻されたら、失敗にする"
 setup true 2; sed -i 's/^auth 2 2/auth 2 1/' "$T/counts"; ! bash -c '. aws/lib.sh; verify_counts true gekko13' 2>/dev/null || fail "足りない"; ok "実行中が希望より少なければ、合わないと判定する"
-# 段 D の D1-b-2 の確かめの役のスタック（Running を持たない）が残っていれば、down も deploy も止まる
+# フェーズ D の D1-b-2 のプローブのスタック（Running を持たない）が残っていれば、down も deploy も止まる
 setup true 2; echo CREATE_COMPLETE > "$T/gekko13-scenarios.status"; echo None > "$T/gekko13-scenarios.running"
 ! aws/scale.sh down >/dev/null 2>"$T/err" || fail "確かめの役が残っているのに進んだ"; [ "$(updates)" = 0 ] || fail "確かめの役が残っているのに変えた"
 ! grep -q set-desired-capacity "$T/calls" || fail "確かめの役が残っているのに台を 0 にした"

@@ -1,11 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# gekko13 の検証の実行基盤（段 D の D0 から、基盤とアプリの 2 つのスタックに分けた。アプリは aws/apps.yaml）。
-# ECS の EC2 で、キャパシティプロバイダー（ASG、0〜MaxInstances インスタンス）に、SPIRE の server と agent を載せる。入口（段 D の D0-b から Web Functions のリバースプロキシ）は aws/entry.yaml に置く。
-# インスタンスの数と AZ を前提にしない。アプリどうしは Service Connect（TCP の中継だけ）で呼び、mTLS はアプリが終える。
+# gekko13 の検証の実行基盤（フェーズ D の D0 から、基盤とアプリの 2 つのスタックに分けた。アプリは aws/apps.yaml）。
+# ECS の EC2 で、キャパシティプロバイダー（ASG、0〜MaxInstances インスタンス）に、SPIRE の server と agent を載せる。入口（フェーズ D の D0-b から Web Functions のリバースプロキシ）は aws/entry.yaml に置く。
+# インスタンスの数と AZ を前提にしない。アプリどうしは Service Connect（TCP のプロキシだけ）で呼び、mTLS はアプリが終える。
 # agent は Cloud Map の DNS 名で server に届く。server は 2 タスクで、状態を共有の Aurora（aws/db.yaml）に置き、共有のルート CA の下で中間 CA を作る。
 # agent が最初に信じるバンドル（ルート証明書）は EFS に置く（network のスタック）。
 # 使わない間は aws/scale.sh down で、タスク数を 0 にし、インスタンスも 0 にする。AWS の名前は、IPv6 で届くデュアルスタックのものを使う。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/knowledge/README.md）。
 Description: >-
   gekko13 base runtime on ECS (EC2) with a capacity provider (ASG, 0 to MaxInstances hosts): SPIRE server and agent. The entry relay lives in aws/entry.yaml.
   Apps live in the gekko13-apps stack (aws/apps.yaml). Nothing assumes a host count or AZ. Apps call each other through Service Connect (TCP only)
@@ -47,7 +47,7 @@ Parameters:
     Default: "false"
     AllowedValues: ["true", "false"]
     Description: Set true only while working, if some AWS API is unreachable over IPv6 alone (billed per hour)
-  # 段 D の D1-b-2 の確かめの役の登録（scripts/spire-registrar.sh）。検証のときだけ true にする（aws/deploy.sh の GEKKO13_SCENARIOS）
+  # フェーズ D の D1-b-2 のプローブの登録（scripts/spire-registrar.sh）。検証のときだけ true にする（aws/deploy.sh の GEKKO13_SCENARIOS）
   ScenarioRoles:
     Type: String
     Default: "false"
@@ -183,7 +183,7 @@ Resources:
       LogGroupName: !Sub "/${Prefix}/ecs"
       RetentionInDays: 7
 
-  # アプリどうしの Service Connect、SPIRE server の A レコード、入口のリバースプロキシが引く SRV（段 D の D0-b）が使う名前空間。
+  # アプリどうしの Service Connect、SPIRE server の A レコード、入口のリバースプロキシが引く SRV（フェーズ D の D0-b）が使う名前空間。
   # プライベートのホストゾーンができるので、月に 0.5 ドルの固定費がかかる（持ち主が承認済み）。
   Namespace:
     Type: AWS::ServiceDiscovery::PrivateDnsNamespace
@@ -319,7 +319,7 @@ Resources:
           Fn::Base64: !Sub |
             #!/bin/bash
             set -euxo pipefail
-            # AWS の API は、IPv6 で届くデュアルスタックの名前を使う（既定の名前は IPv4 だけ。docs/findings.md）
+            # AWS の API は、IPv6 で届くデュアルスタックの名前を使う（既定の名前は IPv4 だけ。docs/knowledge/README.md）
             cat >> /etc/ecs/ecs.config <<'EOF'
             ECS_CLUSTER=${Prefix}
             ECS_ENABLE_TASK_IAM_ROLE=true
@@ -331,13 +331,13 @@ Resources:
             # bridge のコンテナが IPv6 で外へ出られるようにする（ULA を ip6tables で変換する）。
             # docker0 のアドレス（bip）は、既定に頼らずここで決める。bridge のタスクは、このアドレスの 4318 で、同じインスタンスの collector へ送る（判断 63）。
             # 名前で送る extraHosts は、Service Connect のタスクで docker に断られた（findings 5-43）
-            # この AMI の docker では、ip6tables に experimental が要る（推定。docs/findings.md の 5-3）
+            # この AMI の docker では、ip6tables に experimental が要る（推定。docs/knowledge/findings/5-3.md）
             mkdir -p /etc/docker
             cat > /etc/docker/daemon.json <<'EOF'
             {"experimental": true, "ipv6": true, "fixed-cidr-v6": "fd00:13::/64", "ip6tables": true, "bip": "172.17.0.1/16"}
             EOF
             # awslogs のドライバーは docker のデーモンの中で動く。ECS はタスク定義で awslogs-endpoint を受け付けないので、
-            # デーモンに AWS SDK の環境変数を渡して、IPv6 で届く Logs の名前に向ける（docs/findings.md）
+            # デーモンに AWS SDK の環境変数を渡して、IPv6 で届く Logs の名前に向ける（docs/knowledge/README.md）
             mkdir -p /etc/systemd/system/docker.service.d
             cat > /etc/systemd/system/docker.service.d/gekko13-dualstack.conf <<'EOF'
             [Service]
@@ -360,7 +360,7 @@ Resources:
               log_level    = "INFO"
               default_x509_svid_ttl = "5m"
               ca_ttl       = "24h"
-              # ログインサーバーが、JWT-SVID を確かめる公開鍵を取る受け口（gekko_11 の D-38。段 D の D1-a2）。Aurora にある全部の server の鍵を返す。
+              # ログインサーバーが、JWT-SVID を確かめる公開鍵を取るエンドポイント（フェーズ D の D1-a2）。Aurora にある全部の server の鍵を返す。
               # 証明書は aws/deploy.sh が自己署名で作って SSM に置き、タスクの db-init のコンテナが書く
               federation {
                 bundle_endpoint {
@@ -509,7 +509,7 @@ Resources:
       CapacityProviders: [!Ref CapacityProvider]
       DefaultCapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProvider, Weight: 1 }]
 
-  # server は 2 タスクで、状態を共有の Aurora に置く（段 D の D1-a1）。どちらの server の SVID も、同じルート CA に連なる。
+  # server は 2 タスクで、状態を共有の Aurora に置く（フェーズ D の D1-a1）。どちらの server の SVID も、同じルート CA に連なる。
   # 最初に db-init のコンテナが動いて終わる。Aurora の CA とルート CA をタスクの中に書き、Aurora にデータベースとロールを作る（services/db-init）。
   # registrar は、登録を作り、バンドル（ルート証明書）を EFS に書き続ける。2 つのタスクで同時に動いても、同じ登録は作らない。
   SpireServerTask:
@@ -693,7 +693,7 @@ Resources:
       LaunchType: EC2
       SchedulingStrategy: DAEMON
 
-  # トレースの collector（段 T）。EnableTracing（既定 true）のとき、インスタンスごとに 1 つ動かす。
+  # トレースの collector（ステップ T）。EnableTracing（既定 true）のとき、インスタンスごとに 1 つ動かす。
   # host のネットワークではタスクロールを使えない（UserData の ECS_ENABLE_TASK_IAM_ROLE_NETWORK_HOST=false）ので、bridge で、ホストの 4318 に出す。
   # アプリは、UserData が決めた docker0 のアドレス（172.17.0.1）の 4318 へ送る（名前で送る extraHosts は、Service Connect のタスクで使えない。findings 5-43）。URL のクエリを含む属性は、ここで消す（認可コードが載るため。手元の設定は local/otel/collector.yaml）。https の既定のポートも消す（同じ相手が 2 つに分かれて見えるため）
   # 同じホストのコンテナと、同じセキュリティグループのホストからは届く。トレースは監査の証拠にしない

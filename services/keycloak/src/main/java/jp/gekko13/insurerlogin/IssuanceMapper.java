@@ -18,9 +18,9 @@ import org.keycloak.representations.IDToken;
 import org.keycloak.util.JsonSerialization;
 
 /**
- * A を出すたびに、監査のための記録を 1 行の JSON で書く（gekko_11 の D-17、D-30）。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
+ * A を出すたびに、監査のための記録を 1 行の JSON で書く。標準出力に書き、ECS の awslogs が CloudWatch Logs に送る。
  * スコープ apply にだけ付けるので、A のほかのトークン（passkey の登録に使う P）では動かない。トークンそのものは書かない。
- * 防御を外す分岐（gekko_11 の G3a〜G3c）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
+ * 防御を外す分岐（防御 G3a〜G3c）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
  */
 public final class IssuanceMapper extends AbstractOIDCProtocolMapper implements OIDCAccessTokenMapper, OIDCIDTokenMapper {
 

@@ -8,10 +8,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * 契約内容を、営業 AI エージェントを経ずに、顧客の登録済みの連絡先へ直接送る（gekko_11 の P-8、P-14）。
- * 登録済みの連絡先は、顧客のアプリの直送の受け口（SVID の mTLS）にある。
- * 送った記録は、届いたかどうかと一緒に残す。届かなかった通知は、送り出しの表から、間を延ばして送り直す（段 D の D1-a3。
- * 送り先のタスクが止まった直後に、1 度で届かなかった。2026-11-24 の AWS）。受信箱は 2 度届いても照合の結果が変わらない。
+ * 契約内容を、営業 AI エージェントを経ずに、顧客の登録済みの連絡先へ直接送る。
+ * 登録済みの連絡先は、顧客のアプリの直送のエンドポイント（SVID の mTLS）にある。
+ * 送った記録は、届いたかどうかと一緒に残す。届かなかった通知は、送り出しの表から、間を延ばしてリトライする（フェーズ D の D1-a3。
+ * 転送先のタスクが止まった直後に、1 度で届かなかった。2026-11-24 の AWS）。受信箱は 2 度届いても照合の結果が変わらない。
  */
 @Component
 class Notifier {
@@ -19,7 +19,7 @@ class Notifier {
 	/** 送る回数の上限（最初の 1 回を含む）。 */
 	static final int MAX_ATTEMPTS = 10;
 
-	/** 送り直しで借りた行を、ほかのタスクが取らない間。送る時間（最長でも 15 秒 × 6 回の送り直し）より長くする。 */
+	/** リトライで借りた行を、ほかのタスクが取らない間。送る時間（最長でも 15 秒 × 6 回のリトライ）より長くする。 */
 	static final long LEASE_MS = 120_000;
 
 	private static final Logger log = LoggerFactory.getLogger(Notifier.class);
@@ -28,7 +28,7 @@ class Notifier {
 
 	private final Courier courier;
 
-	/** 書いた通知を、すぐ 1 度送る処理を動かす先。既定は仮想スレッド。試験では、その場で動かす。 */
+	/** 書いた通知を、すぐ 1 度送る処理を動かす先。既定は仮想スレッド。テストでは、その場で動かす。 */
 	private final java.util.concurrent.Executor kick;
 
 	Notifier(Store store, Courier courier, java.util.concurrent.Executor noticeExecutor) {
@@ -38,8 +38,8 @@ class Notifier {
 	}
 
 	/**
-	 * 通知を送り出しの表に「すぐ送る」行として書き、裏ですぐ 1 度送る（段 D の D1-a3）。要求は、送り先の遅れを待たずに返せる。
-	 * 届かなければ、Redeliverer が間を延ばして送り直す。宛先がなければ、届かなかった記録だけを残す。
+	 * 通知を送り出しの表に「すぐ送る」行として書き、裏ですぐ 1 度送る（フェーズ D の D1-a3）。要求は、転送先の遅れを待たずに返せる。
+	 * 届かなければ、Redeliverer が間を延ばしてリトライする。宛先がなければ、届かなかった記録だけを残す。
 	 */
 	void enqueue(List<String> to, Map<String, Object> notice) {
 		if (to.isEmpty()) {
@@ -54,7 +54,7 @@ class Notifier {
 		this.kick.execute(this::redeliverDue);
 	}
 
-	/** 登録した全ての宛先へ送る。宛先がなければ送らず、届かなかった記録だけを残す（送り直さない）。 */
+	/** 登録した全ての宛先へ送る。宛先がなければ送らず、届かなかった記録だけを残す（リトライしない）。 */
 	void send(List<String> to, Map<String, Object> notice) {
 		if (to.isEmpty()) {
 			log.info("notice_not_sent: 連絡先の登録がない");
@@ -66,7 +66,7 @@ class Notifier {
 		}
 	}
 
-	/** 送り直しの時期が来た通知を借りて、送り直す。送り直した数を返す。 */
+	/** リトライの時期が来た通知を借りて、リトライする。リトライした数を返す。 */
 	int redeliverDue() {
 		List<Store.Pending> due = this.store.claimDue(System.currentTimeMillis(), 20, LEASE_MS);
 		for (Store.Pending p : due) {
@@ -84,7 +84,7 @@ class Notifier {
 	}
 
 	private Attempt attempt(String to, Map<String, Object> notice) {
-		// 宛先は、顧客のアプリの直送の受け口だけ
+		// 宛先は、顧客のアプリの直送のエンドポイントだけ
 		if (!to.startsWith("/")) {
 			log.info("notice_refused: 顧客のアプリの受け口でない宛先 to={}", to);
 			return new Attempt(false, false, "顧客のアプリの受け口でない宛先");
@@ -103,7 +103,7 @@ class Notifier {
 		}
 	}
 
-	/** 次に送り直す時刻（UNIX ミリ秒）。送り直さないときは null。間は 5 秒から倍に延ばし、60 秒で止める。 */
+	/** 次にリトライする時刻（UNIX ミリ秒）。リトライしないときは null。間は 5 秒から倍に延ばし、60 秒で止める。 */
 	static long backoffMs(int attempts) {
 		return Math.min(5_000L << Math.min(attempts - 1, 10), 60_000L);
 	}

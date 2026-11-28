@@ -4,7 +4,7 @@ import { initialState, isLatestOfKind, reducer, type Action, type CardData, type
 const apply = (actions: Action[], from: State = initialState) => actions.reduce(reducer, from);
 const ask: CardData = { kind: "ask", toolCallId: "t1", question: "q", options: ["a"] };
 
-describe("カードの積み重ね（gekko_11 の D-34）", () => {
+describe("カードの積み重ね", () => {
   it("始め直すと、最初のカードだけになり、前の状態を持ち越さない", () => {
     const s = apply([{ type: "reset" }, { type: "text", content: "x" }, { type: "card", data: ask }, { type: "submitted", nonce: "n" }, { type: "reset" }]);
     expect(s.cards.map((c) => c.data.kind)).toEqual(["start"]);

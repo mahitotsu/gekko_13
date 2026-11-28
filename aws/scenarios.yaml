@@ -1,11 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# 段 D の D1-b-2 の確かめの役のスタック。検証のときだけ作り、終わったら消す（aws/scenarios.sh）。月額の固定費のある部品は置かない。
-# 1 つのタスクに、役ごとの svid-helper（6 つ）と、試験の本体（runner）を並べる。runner は、probe を子のプロセスで呼ぶ（PROBE_MODE=process）。
+# フェーズ D の D1-b-2 のプローブのスタック。検証のときだけ作り、終わったら消す（aws/scenarios.sh）。月額の固定費のある部品は置かない。
+# 1 つのタスクに、役ごとの svid-helper（6 つ）と、テストの本体（runner）を並べる。runner は、probe を子のプロセスで呼ぶ（PROBE_MODE=process）。
 # 役は auth、sales-agent、insurer-mcp、insurer-backend を Service Connect の名前で呼ぶ。Service Connect はサービスのタスクでしか使えないので
 # （単独のタスクは支えない。ECS の資料）、RunTask ではなく、1 タスクのサービスにする。ECS Exec は使わない（D1-b-2 の計画）。
-# 役の身元は、ファミリー（$Prefix-scenarios）とコンテナの名前（svid-helper-<役>）の組で決まる。登録は ecs のスタックの ScenarioRoles。
-# runner は Suite の試験（d1 は D1 の 14 件、d2 は D2 の 11 件）を 1 回回し、記録をログに書いてから、止まらずに待つ（止まると、サービスが同じ試験を回し直すため）。回し直しは RunId を変える。
-# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+# 役の ID は、ファミリー（$Prefix-scenarios）とコンテナの名前（svid-helper-<役>）の組で決まる。登録は ecs のスタックの ScenarioRoles。
+# runner は Suite のテスト（d1 は D1 の 14 件、d2 は D2 の 11 件）を 1 回回し、記録をログに書いてから、止まらずに待つ（止まると、サービスが同じテストを回し直すため）。回し直しは RunId を変える。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/knowledge/README.md）。
 Description: >-
   gekko13 D1 attack scenarios (stage D1-b-2), created only while verifying. One service with one task: six spiffe-helper
   containers, one per scenario role, and a runner that executes the scenario tests once, logs the records and then idles.
@@ -215,7 +215,7 @@ Resources:
             Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
 
   # 1 タスク。入れ替えのときは、古いタスクを止めてから新しいタスクを起こす（2 つが同時に回ると、登録の外しなどで役どうしがぶつかる）。
-  # Service Connect はクライアントとしてだけ使う（受け口は持たない）
+  # Service Connect はクライアントとしてだけ使う（エンドポイントは持たない）
   ScenariosService:
     Type: AWS::ECS::Service
     Properties:

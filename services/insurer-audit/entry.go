@@ -1,10 +1,10 @@
-// 監査サービス（段 D の D1-a2-3）。gekko_11 の insurer-audit（Java）を Go に書き直した。
+// 監査サービス（フェーズ D の D1-a2-3）。gekko_11 の insurer-audit（Java）を Go に書き直した。
 package main
 
 // Entry は、記録の集約に届いた監査の記録 1 行（gekko_11 の AuditEntry）。
 // App と Container は、書いた者の印で、記録の中の欄ではなく、記録の集約が付ける。AWS では CloudWatch Logs のログストリームの名前
 // （<ファミリーの接頭辞>/<コンテナ名>/<タスク>）、手元では docker のコンテナのラベル（ECS と同じ名前のファミリーとコンテナ名）から決める。
-// タスクの定義とラベルは、持ち主が配置で決め、アプリは決められない（docs/design-decisions.md の監査の記録の行）。
+// タスクの定義とラベルは、持ち主が配置で決め、アプリは決められない（docs/knowledge/README.md の監査の記録の行）。
 type Entry struct {
 	App       string
 	Container string
@@ -13,7 +13,7 @@ type Entry struct {
 	Record map[string]any
 }
 
-// writers は、記録の種類ごとに、書いてよい者（gekko_11 の D-32）。どれもコンテナ名 app のコンテナである。
+// writers は、記録の種類ごとに、書いてよい者。どれもコンテナ名 app のコンテナである。
 var writers = map[string]string{
 	"issue":        "keycloak",
 	"exchange":     "auth",

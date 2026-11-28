@@ -42,14 +42,14 @@ const kinds = () =>
   bodies.flatMap((b) => (JSON.parse(b) as { resourceSpans: { scopeSpans: { spans: { kind: number }[] }[] }[] }).resourceSpans.flatMap((r) => r.scopeSpans.flatMap((s) => s.spans.map((x) => x.kind))));
 
 describe("トレースの計装", () => {
-  it("送り先があれば、traceparent を付け、スパンを送る", async () => {
+  it("転送先があれば、traceparent を付け、スパンを送る", async () => {
     seen.length = 0;
     await child(origin, 3_000);
     expect(seen).toHaveLength(1);
     expect(seen[0].traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
     expect(traces).toBeGreaterThan(0);
   });
-  it("送り先がなければ、何も付けない", async () => {
+  it("転送先がなければ、何も付けない", async () => {
     seen.length = 0;
     await child(undefined, 0);
     expect(seen).toHaveLength(1);

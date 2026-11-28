@@ -1,8 +1,8 @@
 #!/bin/sh
-# AWS の段: SPIRE server のタスクの中で動き、登録を作り、バンドルを EFS に書き続ける（aws/ecs.yaml の registrar）。
+# AWS: SPIRE server のタスクの中で動き、登録を作り、バンドルを EFS に書き続ける（aws/ecs.yaml の registrar）。
 # 何度動かしても同じ結果になる。登録の手順を、ホストの数と配置から切り離すため、ホストではなくここで行う。
 # agent は、ここで書いたバンドルを、最初に server を信じるために読む（trust_bundle_path）。
-# 環境変数: SPIRE_SOCKET（server の管理用ソケット）、TRUST_DOMAIN、PREFIX、SVID_TTL、BUNDLE_DIR、SCENARIO_ROLES（任意。true で確かめの役の登録を作る）
+# 環境変数: SPIRE_SOCKET（server の管理用ソケット）、TRUST_DOMAIN、PREFIX、SVID_TTL、BUNDLE_DIR、SCENARIO_ROLES（任意。true でプローブの登録を作る）
 set -eu
 SOCK=${SPIRE_SOCKET:?}
 TD=${TRUST_DOMAIN:?}
@@ -16,7 +16,7 @@ srv() { spire-server "$@" -socketPath "$SOCK"; }
 until srv healthcheck >/dev/null 2>&1; do sleep 2; done
 echo "registrar: server is healthy"
 
-# 同じ SPIFFE ID の登録があれば作らない。server は 2 タスクで、registrar も 2 つ同時に動く（段 D の D1-a1）。
+# 同じ SPIFFE ID の登録があれば作らない。server は 2 タスクで、registrar も 2 つ同時に動く（フェーズ D の D1-a1）。
 # 両方が「ない」と見てから作りに行くと、後の方は同じ登録で拒まれる。そのときは確かめ直し、あれば作れたとみなす
 exists() { srv entry show -spiffeID "$1" | grep -q "Entry ID"; }
 ensure() {
@@ -36,15 +36,15 @@ ensure() {
 
 # ノード: タグ gekko13-role=ecs-host を持つインスタンスの agent。インスタンスがいくつでも、この 1 つで足りる
 ensure "$NODE" -node -selector aws_iid:tag:gekko13-role:ecs-host
-# auth は認可サーバー。ほかは段 D の D1-a2 で載せる gekko_11 のサービス（第 1 部の bff、transfer、ledger の登録は Aurora に残るが、作らない）
+# auth は認可サーバー。ほかはフェーズ D の D1-a2 で載せる gekko_11 のサービス（第 1 部の bff、transfer、ledger の登録は Aurora に残るが、作らない）
 for s in auth customer-app sales-agent insurer-mcp insurer-backend insurer-audit; do
   ensure "spiffe://$TD/svc/$s" -parentID "$NODE" -x509SVIDTTL "$TTL" \
     -selector "docker:label:com.amazonaws.ecs.task-definition-family:$PREFIX-$s" \
     -selector "docker:label:com.amazonaws.ecs.container-name:svid-helper"
 done
 
-# 段 D の D1-b-2 の確かめの役（aws/scenarios.yaml）。1 つのタスク（ファミリー $PREFIX-scenarios）に、役ごとの svid-helper を並べる。
-# 役の身元は、ファミリーとコンテナの名前の組で決める。乗っ取られた複製は本物と同じ SPIFFE ID を、攻撃者、運用の担当、監査の役は検証用の ID を持つ。
+# フェーズ D の D1-b-2 のプローブ（aws/scenarios.yaml）。1 つのタスク（ファミリー $PREFIX-scenarios）に、役ごとの svid-helper を並べる。
+# 役の ID は、ファミリーとコンテナの名前の組で決める。乗っ取られたレプリカは本物と同じ SPIFFE ID を、攻撃者、運用の担当、監査の役は検証用の ID を持つ。
 # SCENARIO_ROLES=true のときだけ作り、それ以外では、そのファミリーのセレクターを持つ登録を消す（検証のときだけ持つ。ecs のスタックの ScenarioRoles）。
 # 本物の登録と同じ SPIFFE ID なので、有無は SPIFFE ID とセレクターの組で見る
 FAMILY_SEL="docker:label:com.amazonaws.ecs.task-definition-family:$PREFIX-scenarios"

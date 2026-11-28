@@ -13,7 +13,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-/** 提示の鍵を、複数のタスクで共有する（段 D の D1-a3。判断 37、53）。aws/deploy.sh が置く形（秘密鍵と公開鍵の PEM を並べたもの）を読む。 */
+/** 提示の鍵を、複数のタスクで共有する（フェーズ D の D1-a3。判断 37、53）。aws/deploy.sh が置く形（秘密鍵と公開鍵の PEM を並べたもの）を読む。 */
 class OfferSignerTest {
 
 	@Test

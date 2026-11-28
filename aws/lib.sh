@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # タスク数の正本は、ecs、apps、flow の 3 つのスタックのパラメーター Running（判断 61）。
 # それを読み、変え、確かめる処理。aws/scale.sh、aws/deploy.sh、aws/reset-keycloak.sh が読み込む（それだけでは動かさない）。
-# タスク数を update-service や register-scalable-target で直接変えない。スタックとずれ、あとの更新がつまずく（docs/findings.md の 5-21 と 5-27）。
+# タスク数を update-service や register-scalable-target で直接変えない。スタックとずれ、あとの更新がつまずく（docs/knowledge/findings/5-21.md と 5-27）。
 REGION=${AWS_REGION:-ap-northeast-1}
 PREFIX=gekko13
 RUN_STACKS="$PREFIX-ecs $PREFIX-apps $PREFIX-flow"
@@ -107,8 +107,8 @@ verify_counts() {
   [ -z "$bad" ] || { printf 'タスク数が Running=%s と合わない（名前 希望 実行中 待機中）:\n%s\n' "$1" "$bad" >&2; return 1; }
 }
 
-# 段 D の D1-b-2 の確かめの役のスタック（aws/scenarios.yaml）が残っていれば止める。そのサービスは 1 タスクで、Running に従わないので、
-# 残ったまま 0 にすると、ECS がそのタスクのためにインスタンスを起こし直す。タスク数の確かめ（verify_counts）も合わなくなる
+# フェーズ D の D1-b-2 のプローブのスタック（aws/scenarios.yaml）が残っていれば止める。そのサービスは 1 タスクで、Running に従わないので、
+# 残ったまま 0 にすると、ECS がそのタスクのためにインスタンスを再起動する。タスク数の確かめ（verify_counts）も合わなくなる
 no_scenarios() {
   local v
   v=$(running_of "$PREFIX-scenarios") || return 1

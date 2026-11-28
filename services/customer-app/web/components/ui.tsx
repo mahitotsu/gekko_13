@@ -1,5 +1,5 @@
-// 画面の小さな部品（gekko_11 の D-48）。見た目は shadcn/ui の Card、Button、Badge、Alert、Table を写し、Tailwind のクラスだけで描く。
-// style 属性で位置を決める部品（ポップオーバーなど）は使わない。画面の CSP（gekko_11 の G32）が、インラインのスタイルを止めるからである（gekko_11 の F-G102）。
+// 画面の小さな部品。見た目は shadcn/ui の Card、Button、Badge、Alert、Table を写し、Tailwind のクラスだけで描く。
+// style 属性で位置を決める部品（ポップオーバーなど）は使わない。画面の CSP（防御 G32）が、インラインのスタイルを止めるからである。
 // 意味は、色だけでなく、記号と文言でも伝える。記号は CSS の ::before で出し、要素の文（textContent）に混ぜない。
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 

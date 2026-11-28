@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 段 D の攻撃のシナリオ（画面の 8 と 24 を除く）を、AWS の中の 1 つのタスクで回す（aws/scenarios.yaml）。実行すると費用が出る。
-# 回す試験は、2 つめの引数で選ぶ。d1 は D1 の 14 件（D1-b-2）、d2 は D2 の 11 件。既定は d1。
-# 前提: GEKKO13_SCENARIOS=true aws/deploy.sh で、確かめの役の SPIRE の登録を作り、aws/scale.sh up で主の流れを起こしてあること。
+# フェーズ D の攻撃のシナリオ（画面の 8 と 24 を除く）を、AWS の中の 1 つのタスクで回す（aws/scenarios.yaml）。実行すると費用が出る。
+# 回すテストは、2 つめの引数で選ぶ。d1 は D1 の 14 件（D1-b-2）、d2 は D2 の 11 件。既定は d1。
+# 前提: GEKKO13_SCENARIOS=true aws/deploy.sh で、プローブの SPIRE の登録を作り、aws/scale.sh up でメインフローを起動してあること。
 # 使い方:
-#   aws/scenarios.sh up [d1|d2]       確かめの役のイメージを作って送り、スタックを作るか更新する（毎回 RunId を変え、新しいタスクが 1 回回す）
+#   aws/scenarios.sh up [d1|d2]       プローブのイメージを作って送り、スタックを作るか更新する（毎回 RunId を変え、新しいタスクが 1 回回す）
 #   aws/scenarios.sh results [d1|d2]  いまのタスクの記録を待って、local/run/scenarios/<d1|d2>-aws.jsonl に写す（local/down.sh で消えるので、先に写す）
 #   aws/scenarios.sh down      スタックを消す（消すのは持ち主に確かめてから。そのあと GEKKO13_SCENARIOS なしで deploy.sh を回すと、登録が消える）
 # 役のタスクは、テンプレートの DesiredCount（1）で起き、スタックを消すと止まる。スクリプトでタスク数を変えない。
@@ -15,7 +15,7 @@ case $SUITE in d1 | d2) ;; *) echo "回す試験は d1 か d2: $SUITE" >&2; exit
 # shellcheck source=aws/lib.sh
 . aws/lib.sh
 STACK=$PREFIX-scenarios
-# runtime の段に spire-server の CLI を写すので、aws/deploy.sh と版を揃える
+# runtime のステージに spire-server の CLI を写すので、aws/deploy.sh と版を揃える
 SPIRE=1.15.3
 dualstack() { sed -E 's/\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com/.dkr-ecr.\1.on.aws/' <<<"$1"; }
 CLUSTER=$(out "$PREFIX-ecs" ClusterName)
@@ -31,7 +31,7 @@ up)
   [ "$(param_of "$PREFIX-ecs" ScenarioRoles)" = true ] || { echo "確かめの役の登録がない。先に GEKKO13_SCENARIOS=true aws/deploy.sh を回す" >&2; exit 1; }
   [ "$(running_of "$PREFIX-flow")" = true ] || { echo "主の流れが起きていない。先に aws/scale.sh up を回す" >&2; exit 1; }
   check_ready "$PREFIX-ecs" "$PREFIX-apps" "$PREFIX-flow"
-  # 主の流れのサービスがどれも 2 タスクで動いているか（確かめの役のサービスは 1 タスクなので、数えない）
+  # メインフローのサービスがどれも 2 タスクで動いているか（プローブのサービスは 1 タスクなので、数えない）
   BAD=$(service_counts "$CLUSTER" | awk '$1!="scenarios" && ($2<2 || $3!=$2)')
   [ -z "$BAD" ] || { printf '主の流れのタスク数がそろっていない（名前 希望 実行中 待機中）:\n%s\n' "$BAD" >&2; exit 1; }
   # イメージのタグは、材料のコミットした中身から作る（scripts/image-tag.sh）。材料に未コミットの変更があれば止まる
@@ -41,7 +41,7 @@ up)
   docker buildx imagetools inspect "$APP_REPO:$TAG" >/dev/null 2>&1 ||
     docker buildx build --platform linux/arm64 --build-arg "SPIRE=$SPIRE" --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
       -f Dockerfile --target scenarios -t "$APP_REPO:$TAG" --push .
-  # helper-config のイメージ、spiffe-helper、入口の名前は、いま動いている主の流れのものをそのまま使う
+  # helper-config のイメージ、spiffe-helper、入口の名前は、いま動いているメインフローのものをそのまま使う
   aws cloudformation deploy --region "$REGION" --no-fail-on-empty-changeset --stack-name "$STACK" --template-file aws/scenarios.yaml --parameter-overrides \
     "ClusterName=$CLUSTER" \
     "CapacityProviderName=$(out "$PREFIX-ecs" CapacityProviderName)" \
@@ -66,7 +66,7 @@ results)
     LINES=$(aws logs filter-log-events --region "$REGION" --log-group-name "$LOG_GROUP" --log-stream-names "$STREAM" \
       --filter-pattern '"SCENARIO_"' --query 'events[].message' --output text 2>/dev/null | tr '\t' '\n' || true)
     if grep -q '^SCENARIO_DONE' <<<"$LINES"; then
-      # 別の試験を回したタスクの記録を、取り違えて写さない
+      # 別のテストを回したタスクの記録を、取り違えて写さない
       grep -q "^SCENARIO_START .*suite=$SUITE " <<<"$LINES" || { echo "いまのタスクは $SUITE を回していない" >&2; grep '^SCENARIO_START' <<<"$LINES" >&2; exit 1; }
       sed -n 's/^SCENARIO_RECORD //p' <<<"$LINES" >"$OUT"
       grep '^SCENARIO_START\|^SCENARIO_DONE' <<<"$LINES"

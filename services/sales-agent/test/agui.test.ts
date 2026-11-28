@@ -4,7 +4,7 @@ import { handleRun } from "../src/agui.ts";
 import { Hono } from "hono";
 import type { Thread } from "../src/thread.ts";
 
-// AG-UI の受け口（段 D の D1-a3。判断 55）。会話は置き場所から読み、区切りまで進めて書き戻す。回ごとに別のタスクが受けてもよい。
+// AG-UI のエンドポイント（フェーズ D の D1-a3。判断 55）。会話は置き場所から読み、区切りまで進めて書き戻す。回ごとに別のタスクが受けてもよい。
 
 /** 1 つ目の回で質問し、2 つ目の回の答えで番を終える、小さなエンジン。 */
 const engine = async (t: Thread, input: { text: string } | { answer: string }) => {
@@ -31,7 +31,7 @@ const events = async (res: Response) =>
     .filter((line) => line.startsWith("data: "))
     .map((line) => JSON.parse(line.replace(/^data: /, "")) as Record<string, any>);
 
-describe("AG-UI の受け口", () => {
+describe("AG-UI のエンドポイント", () => {
   it("2 つ目の回は、置き場所の会話から続ける（1 つ目の回を受けたタスクでなくてもよい）", async () => {
     useState(memoryState());
     const first = await events(await run("th-a", [{ id: "u1", role: "user", content: "相談したい" }]));
@@ -60,7 +60,7 @@ describe("AG-UI の受け口", () => {
     expect(first.at(-1)?.type).toBe("RUN_FINISHED");
   });
 
-  it("同じ runId の送り直しは、回を進め直さずに、同じイベントを流し直す（流している途中で切れた回を、画面が送り直す）", async () => {
+  it("同じ runId のリトライは、回を進め直さずに、同じイベントを流し直す（流している途中で切れた回を、画面がリトライする）", async () => {
     useState(memoryState());
     const first = await events(await run("th-e", [{ id: "u1", role: "user", content: "相談したい" }]));
     const call = first.find((e) => e.type === "TOOL_CALL_START")!;

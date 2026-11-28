@@ -1,8 +1,8 @@
-# 保険会社のシステム（段 D の D1-a2-2）。SVID で TLS を自分で終え、相手の証明書を必ず求める（client-auth: need）。
-# spiffe-helper が SVID_DIR に書き、入れ替わったら読み直す（reload-on-update）。受け口は 9443 だけ。
+# 保険会社のシステム（フェーズ D の D1-a2-2）。SVID で TLS を自分で終え、相手の証明書を必ず求める（client-auth: need）。
+# spiffe-helper が SVID_DIR に書き、入れ替わったら読み直す（reload-on-update）。エンドポイントは 9443 だけ。
 server:
   port: ${APP_PORT:9443}
-# nonce、契約、送り出しは、共有のデータベースに置く（段 D の D1-a3）。AWS では Aurora の証明書を確かめる（DB_URL の sslmode=verify-full）。
+# nonce、契約、送り出しは、共有のデータベースに置く（フェーズ D の D1-a3）。AWS では Aurora の証明書を確かめる（DB_URL の sslmode=verify-full）。
 # 表は起動のときに、なければ作る（schema.sql。2 つのタスクが同時に作らないよう、アドバイザリーロックを取る）
 spring:
   datasource:
@@ -23,7 +23,7 @@ gekko:
   rp-id: ${RP_ID:localhost}
   origins: ${WEBAUTHN_ORIGINS:http://localhost:4000}
 ---
-# SVID の TLS。試験（test のプロファイル）では、SVID のファイルがないので使わない
+# SVID の TLS。テスト（test のプロファイル）では、SVID のファイルがないので使わない
 spring:
   config:
     activate:

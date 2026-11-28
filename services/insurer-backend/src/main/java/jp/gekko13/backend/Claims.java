@@ -8,7 +8,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * 受け口（TokenGuardFilter）が確かめた主張（x-auth-claims）。controller は、トークンも証明書も直接は読まず、この主張だけを使う（gekko_11 の 2-2 と同じ形）。
+ * エンドポイント（TokenGuardFilter）が確かめた主張（x-auth-claims）。controller は、トークンも証明書も直接は読まず、この主張だけを使う（gekko_11 の 2-2 と同じ形）。
  *
  * @param claims トークンの主張
  * @param peer 相手の SPIFFE ID（mTLS で受けたとき）
@@ -36,7 +36,7 @@ record Claims(Map<String, Object> claims, String peer) {
 		return (String) this.claims.get("sub");
 	}
 
-	/** 受け取ったトークン（C）の識別子。監査サービスが、交換の記録とたどる（gekko_11 の D-17）。 */
+	/** 受け取ったトークン（C）の識別子。監査サービスが、交換の記録とたどる。 */
 	String jti() {
 		return (String) this.claims.get("jti");
 	}

@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * 共通の例（packages/token-guard/vectors/service-token.json）で、Java の確かめが TypeScript と Python と同じ判定をするかを見る。
- * イメージのビルドでは、例を vectors/ に写してから試験を回す（Dockerfile）。手元では、リポジトリの元の場所から読む。
+ * イメージのビルドでは、例を vectors/ に写してからテストを回す（Dockerfile）。手元では、リポジトリの元の場所から読む。
  */
 class TokenGuardVectorsTest {
 

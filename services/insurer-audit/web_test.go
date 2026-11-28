@@ -1,6 +1,6 @@
 package main
 
-// 監査の画面の入り口の試験。gekko_11 の AuditAccessTest.java を写した。ログインサーバーは呼ばず、セッションを直接置く。
+// 監査の画面の入り口のテスト。gekko_11 の AuditAccessTest.java を写した。ログインサーバーは呼ばず、セッションを直接置く。
 
 import (
 	"context"

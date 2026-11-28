@@ -1,5 +1,5 @@
 // 共通の例（vectors/service-token.json）で、サービスのトークンの確かめが期待どおりの判定をするかを見る。
-// 同じ例を、事務サービス（Python）と保険会社のシステム（Java）の試験も読む。
+// 同じ例を、事務サービス（Python）と保険会社のシステム（Java）のテストも読む。
 import { readFileSync } from "node:fs";
 import { createLocalJWKSet } from "jose";
 import { describe, expect, it } from "vitest";

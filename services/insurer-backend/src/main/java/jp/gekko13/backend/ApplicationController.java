@@ -20,9 +20,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 商品の規則と試算、提示の確定、契約の照会、申込みの受付（architecture の 3 章の 2〜6 段）。
- * トークンは受け口（TokenGuardFilter）が確かめ、ここは内容だけを確かめる（gekko_11 の 2-2）。経路の途中のデータは、書き換えられうるものとして扱う。
- * 防御を外す分岐（gekko_11 の G9、G11〜G18、G30）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
+ * 商品の規則と試算、提示の確定、契約の照会、申込みの受付（メインフローの 2〜6 ステップ）。
+ * トークンはエンドポイント（TokenGuardFilter）が確かめ、ここは内容だけを確かめる（gekko_11 の 2-2）。経路の途中のデータは、書き換えられうるものとして扱う。
+ * 防御を外す分岐（防御 G9、G11〜G18、G30）は、gekko_11 のまま残す。gekko_13 では外す部品を入れないので、常に防御が有効である。
  */
 @RestController
 class ApplicationController {
@@ -57,7 +57,7 @@ class ApplicationController {
 		this.defenses = defenses;
 	}
 
-	/** 誰の契約かは、トークンの sub から決める。悪い実装（gekko_11 の G9 を外す）は、窓口の言う for_user を信じる。 */
+	/** 誰の契約かは、トークンの sub から決める。悪い実装（防御 G9 を外す）は、窓口の言う for_user を信じる。 */
 	private String customerOf(Claims claims, String forUser) {
 		return (!this.defenses.enabled(Defenses.CUSTOMER_FROM_SUB) && forUser != null) ? forUser : claims.sub();
 	}
@@ -67,13 +67,13 @@ class ApplicationController {
 		return this.offers.jwks();
 	}
 
-	/** 商品の規則。営業 AI エージェントが、案を組み立てるときに読む（gekko_11 の P-17）。 */
+	/** 商品の規則。営業 AI エージェントが、案を組み立てるときに読む。 */
 	@GetMapping("/products")
 	Map<String, Object> products() {
 		return Products.rules();
 	}
 
-	/** 試算する。署名しないので、顧客には示せない。営業 AI エージェントは、掛け金を変えて繰り返す（gekko_11 の P-17）。 */
+	/** 試算する。署名しないので、顧客には示せない。営業 AI エージェントは、掛け金を変えて繰り返す。 */
 	@SuppressWarnings("unchecked")
 	@PostMapping("/quotes")
 	ResponseEntity<?> quotes(@RequestHeader(CLAIMS) String header, @RequestBody Map<String, Object> body) {
@@ -96,13 +96,13 @@ class ApplicationController {
 		}).toList()));
 	}
 
-	/** 取決めの範囲か。試算で知らせるだけで、止めるのは申込みのとき（gekko_11 の G15）。 */
+	/** 取決めの範囲か。試算で知らせるだけで、止めるのは申込みのとき（防御 G15）。 */
 	private static boolean withinTerms(Map<String, Object> plan, Map<String, Object> terms) {
 		return terms != null && ((List<?>) terms.getOrDefault("kinds", List.of())).contains(plan.get("kind"))
 				&& ((Number) plan.get("benefit")).longValue() <= ((Number) terms.get("maxBenefit")).longValue();
 	}
 
-	/** 提出された案を、規則と計算で確かめて署名する（gekko_11 の G30、P-17）。1 件でも合わなければ、理由を返し、署名しない。 */
+	/** 提出された案を、規則と計算で確かめて署名する（防御 G30）。1 件でも合わなければ、理由を返し、署名しない。 */
 	@SuppressWarnings("unchecked")
 	@PostMapping("/offers")
 	ResponseEntity<?> offer(@RequestHeader(CLAIMS) String header, @RequestBody Map<String, Object> body)
@@ -164,7 +164,7 @@ class ApplicationController {
 		}
 		Map<String, Object> plan = (Map<String, Object>) application.get("plan");
 
-		// 窓口自身のトークン（sub が顧客でない）を、内部の信頼できる呼び出しとみなす悪い実装がある（gekko_11 の G9）
+		// 窓口自身のトークン（sub が顧客でない）を、内部の信頼できる呼び出しとみなす悪い実装がある（防御 G9）
 		boolean serviceToken = !this.defenses.enabled(Defenses.CUSTOMER_FROM_SUB)
 				&& !Store.CUSTOMERS.contains(claims.sub());
 		String customer = serviceToken ? (String) application.get("customer") : claims.sub();
@@ -175,14 +175,14 @@ class ApplicationController {
 			return reject("申込みの契約者がトークンの本人", application.get("customer") + " は " + customer + " ではない", 403);
 		}
 
-		// 本人確認が済んでいるか。確認済みの属性は、トークンから取る（gekko_11 の G11）
+		// 本人確認が済んでいるか。確認済みの属性は、トークンから取る（防御 G11）
 		Map<String, Object> verified = this.defenses.enabled(Defenses.VERIFIED_FROM_TOKEN) ? claims.verifiedClaims()
 				: (Map<String, Object>) body.getOrDefault("verified_claims", claims.verifiedClaims());
 		if (verified == null || !(verified.get("verification") instanceof Map<?, ?> v) || v.get("method") == null) {
 			return reject("本人確認が済んでいる", "確認済みの属性がない", 403);
 		}
 
-		// 案が、保険会社の署名つきの提示に含まれるか（gekko_11 の G12）
+		// 案が、保険会社の署名つきの提示に含まれるか（防御 G12）
 		if (this.defenses.enabled(Defenses.OFFER_SIGNATURE)) {
 			try {
 				Map<String, Object> offer = this.offers.verify(String.valueOf(body.get("offerJws")));
@@ -203,7 +203,7 @@ class ApplicationController {
 			}
 		}
 
-		// 申込みの内容が、署名したときのままか（gekko_11 の G13）
+		// 申込みの内容が、署名したときのままか（防御 G13）
 		Seals.Result seal = this.defenses.variant(Defenses.PASSKEY_SEAL)
 			.map((how) -> switch (how) {
 				case "mtls-only" -> this.seals.mtlsOnly(claims.peer());
@@ -215,7 +215,7 @@ class ApplicationController {
 			return reject("申込みの署名の照合", seal.detail(), 403);
 		}
 
-		// 意向確認と申込みの署名の連鎖（gekko_11 の G14）
+		// 意向確認と申込みの署名の連鎖（防御 G14）
 		if (this.defenses.enabled(Defenses.SEAL_CHAIN)) {
 			Seals.Result intentSeal = this.seals.passkey(intent, body.get("intentAssertion"), customer);
 			if (!intentSeal.ok()) {
@@ -233,7 +233,7 @@ class ApplicationController {
 			}
 		}
 
-		// 取決め（扱える保険の種類、年金の年額の上限）との照合（gekko_11 の G15）
+		// 取決め（扱える保険の種類、年金の年額の上限）との照合（防御 G15）
 		if (!serviceToken && this.defenses.enabled(Defenses.TERMS_RANGE)) {
 			if (!claims.hasScope("apply")) {
 				return reject("取決め（scope）", "apply が許されていない", 403);
@@ -250,14 +250,14 @@ class ApplicationController {
 			}
 		}
 
-		// 一度しか受け付けない（gekko_11 の G16）。判定と使用済みへの替えは、1 つの文で行う（複数のタスクで競わない。判断 53）
+		// 一度しか受け付けない（防御 G16）。判定と使用済みへの替えは、1 つの文で行う（複数のタスクで競わない。判断 53）
 		String nonceValue = String.valueOf(application.get("nonce"));
 		long now = Instant.now().getEpochSecond();
 		if (this.defenses.enabled(Defenses.NONCE_ONCE)) {
 			if (((Number) application.get("expiresAt")).longValue() < now
 					|| !this.store.consumeNonce(nonceValue, customer, now)) {
-				// 提出の冪等（段 D の D1-a3）。同じ顧客の、同じ署名済みの申込みの 2 度目は、いまのとおり 409 で断る（G16）が、本文に
-				// 受け付け済みの印と、もうある契約を入れる。返事を失った窓口が送り直しても、契約は 1 つのままで、窓口は契約を知れる
+				// 提出の冪等（フェーズ D の D1-a3）。同じ顧客の、同じ署名済みの申込みの 2 度目は、いまのとおり 409 で断る（G16）が、本文に
+				// 受け付け済みの印と、もうある契約を入れる。返事を失った窓口がリトライしても、契約は 1 つのままで、窓口は契約を知れる
 				Optional<Store.ContractRecord> done = this.store.contractByNonce(nonceValue);
 				if (done.isPresent() && customer.equals(done.get().contract().get("customer"))
 						&& Canonical.of(done.get().application()).equals(Canonical.of(application))) {
@@ -272,7 +272,7 @@ class ApplicationController {
 			this.store.markNonceUsed(nonceValue);
 		}
 
-		// 契約の記録は、署名済みの申込みから導出する。悪い実装（gekko_11 の G17 を外す）は、入力された内容を信じる
+		// 契約の記録は、署名済みの申込みから導出する。悪い実装（防御 G17 を外す）は、入力された内容を信じる
 		Map<String, Object> contract = derive(application);
 		if (!this.defenses.enabled(Defenses.DERIVE_RECORD) && body.get("contractEntry") instanceof Map<?, ?> entry) {
 			contract.putAll((Map<String, Object>) entry);
@@ -280,15 +280,15 @@ class ApplicationController {
 		this.store.addContract(new Store.ContractRecord(contract, claims.actChain(), now, application, intent, claims.jti()));
 		AuditLog.contract(contract, claims.actChain(), claims.jti(), Canonical.challengeOf(application), now);
 
-		// 顧客へ直接送る。宛先は、登録済みの連絡先（gekko_11 の G18）
+		// 顧客へ直接送る。宛先は、登録済みの連絡先（防御 G18）
 		List<String> to = (!this.defenses.enabled(Defenses.REGISTERED_CONTACT) && body.get("contact") instanceof String c)
 				? List.of(c) : this.contacts.inboxesOf(customer).stream().map((inbox) -> "/notices/" + inbox).toList();
-		// 送るのは裏で行う（送り出しの表に書いてから返す）。要求の中で送り先の遅れを待たない（段 D の D1-a3）
+		// 送るのは裏で行う（送り出しの表に書いてから返す）。要求の中で転送先の遅れを待たない（フェーズ D の D1-a3）
 		this.notifier.enqueue(to, Map.of("customer", customer, "contract", contract));
 		return ResponseEntity.ok(Map.of("ok", true, "contract", contract));
 	}
 
-	/** 契約の記録。人も AI も入力し直さず、署名済みの申込みから決まった規則で作る（gekko_11 の P-16）。 */
+	/** 契約の記録。人も AI も入力し直さず、署名済みの申込みから決まった規則で作る。 */
 	static Map<String, Object> derive(Map<String, Object> application) {
 		Map<String, Object> contract = new LinkedHashMap<>();
 		contract.put("contractId", "C-" + Canonical.challengeOf(application).substring(0, 12));

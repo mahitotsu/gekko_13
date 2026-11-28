@@ -67,13 +67,13 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.server.authorization.web.authentication.X509ClientCertificateAuthenticationConverter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
-/** 認可サーバーの組み立て。拡張点は gekko_11 の D-19 の表のとおり。 */
+/** 認可サーバーの組み立て。Spring Authorization Server の標準の部品に、交換と結び付けの規則を、用意された拡張点で足す。 */
 @Configuration
 public class AuthorizationServerConfig {
 
 	private static final Logger log = LoggerFactory.getLogger(AuthorizationServerConfig.class);
 
-	/** B と C は呼び出しごとに替えるので、呼び出しの間だけ有効ならよい（gekko_11 の P-18）。 */
+	/** B と C は呼び出しごとに替えるので、呼び出しの間だけ有効ならよい。 */
 	private static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(1);
 
 	@Bean
@@ -85,7 +85,7 @@ public class AuthorizationServerConfig {
 			.with(server, (s) -> s
 				.clientAuthentication((c) -> c
 					.authenticationConverters((converters) -> {
-						// 証明書を示した要求は、1 枚の連鎖でも tls_client_auth として確かめる（gekko_11 の F-G50）
+						// 証明書を示した要求は、1 枚の連鎖でも tls_client_auth として確かめる
 						converters.removeIf((v) -> v instanceof X509ClientCertificateAuthenticationConverter);
 						converters.add(0, new SpiffeCertificateConverter());
 					})
@@ -95,7 +95,7 @@ public class AuthorizationServerConfig {
 						}
 					})))
 				.tokenEndpoint((t) -> t.authenticationProviders((providers) -> providers.replaceAll((p) -> {
-					// 交換は、ログインサーバーが出した A を取り込み（gekko_11 の D-36）、前の確かめを通してから出す。交換で出したトークンは、監査のために記録する（gekko_11 の D-17）
+					// 交換は、ログインサーバーが出した A を取り込み、前の確かめを通してから出す。交換で出したトークンは、監査のために記録する
 					if (p instanceof OAuth2TokenExchangeAuthenticationProvider) {
 						return new IssuanceRecorder(new ExternalSubjectImporter(new ExchangeGuard(p, authorizationService, defenses),
 								authorizationService, subjectDecoder(keys, props), defenses), authorizationService);
@@ -113,8 +113,8 @@ public class AuthorizationServerConfig {
 	@Bean
 	@Order(2)
 	SecurityFilterChain resourceChain(HttpSecurity http, LoginKeys keys, AuthProperties props) throws Exception {
-		// 運用と内部の受け口は、相手の SPIFFE ID を各受け口で確かめる（AdminController、ContactController、PasskeyController）。
-		// 連絡先の受け口は、ログインサーバーが出した P を、DPoP の proof と一緒に確かめる（gekko_11 の D-42）。proof のない Bearer は受けない
+		// 運用と内部のエンドポイントは、相手の SPIFFE ID を各エンドポイントで確かめる（AdminController、ContactController、PasskeyController）。
+		// 連絡先のエンドポイントは、ログインサーバーが出した P を、DPoP の proof と一緒に確かめる。proof のない Bearer は受けない
 		http.authorizeHttpRequests((a) -> a.requestMatchers("/admin/**", "/internal/**")
 			.permitAll()
 			.anyRequest()
@@ -131,7 +131,7 @@ public class AuthorizationServerConfig {
 		return loginDecoder(keys, props);
 	}
 
-	/** 連絡先の受け口に示された P を確かめる。宛先は、認可サーバー自身である。 */
+	/** 連絡先のエンドポイントに示された P を確かめる。宛先は、認可サーバー自身である。 */
 	private static JwtDecoder passkeyDecoder(LoginKeys keys, AuthProperties props) {
 		return loginDecoder(keys, props, new JwtClaimValidator<List<String>>("aud",
 				(aud) -> aud != null && aud.contains(ExchangePolicy.INSURER_AUTH)));
@@ -166,8 +166,8 @@ public class AuthorizationServerConfig {
 	}
 
 	/**
-	 * 起動したらすぐ、ログインサーバーの公開鍵を取る。取れるまで、間を延ばして取り直す。受け始めるのは待たない（段 D の D1-a3）。
-	 * 0 から起こすと、ログインサーバーより先に起きることがあるためである。
+	 * 起動したらすぐ、ログインサーバーの公開鍵を取る。取れるまで、間を延ばして取り直す。受け始めるのは待たない（フェーズ D の D1-a3）。
+	 * 0 から起動すると、ログインサーバーより先に起きることがあるためである。
 	 */
 	@EventListener(ApplicationReadyEvent.class)
 	void warmLoginKeys(ApplicationReadyEvent event) {
@@ -195,7 +195,7 @@ public class AuthorizationServerConfig {
 
 	@Bean
 	RegisteredClientRepository registeredClients(AuthProperties props) {
-		// 保険会社のシステムは、有効性の問い合わせのために、クライアントとして認証する（gekko_11 の G10）
+		// 保険会社のシステムは、有効性の問い合わせのために、クライアントとして認証する（防御 G10）
 		RegisteredClient backend = RegisteredClient.withId(ExchangePolicy.INSURER_BACKEND)
 			.clientId(ExchangePolicy.INSURER_BACKEND)
 			.clientAuthenticationMethod(ClientAuthenticationMethod.TLS_CLIENT_AUTH)
@@ -208,7 +208,7 @@ public class AuthorizationServerConfig {
 				service(props, ExchangePolicy.INSURER_MCP), backend);
 	}
 
-	/** 替えを頼む窓口。SPIFFE ID の mTLS で認証し、出すトークンをその証明書に結ぶ（gekko_11 の D-7、D-16）。 */
+	/** 替えを頼む窓口。SPIFFE ID の mTLS で認証し、出すトークンをその証明書に結ぶ。 */
 	private static RegisteredClient service(AuthProperties props, String name) {
 		return RegisteredClient.withId(name)
 			.clientId(name)
@@ -227,7 +227,7 @@ public class AuthorizationServerConfig {
 	}
 
 	/**
-	 * 認可の記録（取り込んだ A、交換の記録）は、共有のデータベースに置く。複数のタスクのどれに替えを頼んでも、同じ記録を引く（段 D の D1-a1）。
+	 * 認可の記録（取り込んだ A、交換の記録）は、共有のデータベースに置く。複数のタスクのどれに替えを頼んでも、同じ記録を引く（フェーズ D の D1-a1）。
 	 * サービスの登録は、設定から毎回同じものを作るので、メモリに置いたままにする。
 	 */
 	@Bean
@@ -242,7 +242,7 @@ public class AuthorizationServerConfig {
 
 	/**
 	 * トークンの発行の鍵。AUTH_SIGNING_KEY（RSA の秘密鍵、PKCS#8 の PEM）があれば、それを使う。複数のタスクが同じ鍵で出し、確かめる
-	 * （段 D の D1-a1。aws/deploy.sh が作って SSM に置き、ECS が渡す）。鍵の ID は公開鍵のサムプリント（RFC 7638）にし、どのタスクでも同じにする。
+	 * （フェーズ D の D1-a1。aws/deploy.sh が作って SSM に置き、ECS が渡す）。鍵の ID は公開鍵のサムプリント（RFC 7638）にし、どのタスクでも同じにする。
 	 * なければ（手元の確かめ）、起動ごとにメモリ上に作る。
 	 */
 	@Bean

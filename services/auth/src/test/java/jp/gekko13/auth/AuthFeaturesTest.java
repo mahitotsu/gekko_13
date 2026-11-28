@@ -24,7 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** 取決めの範囲、確認済みの属性、失効、有効性の問い合わせ、内部の受け口と、外せる防御（G3a〜G3f）を確かめる。 */
+/** 取決めの範囲、確認済みの属性、失効、有効性の問い合わせ、内部のエンドポイントと、外せる防御（G3a〜G3f）を確かめる。 */
 @Import(TestDefenses.class)
 @ExtendWith(OutputCaptureExtension.class)
 class AuthFeaturesTest extends AuthTestSupport {
@@ -132,7 +132,7 @@ class AuthFeaturesTest extends AuthTestSupport {
 			.andReturn()
 			.getResponse()
 			.getContentAsString()).isEqualTo("{\"inboxes\":[]}");
-		// 本人は、P で受信箱を登録でき、一覧に載る（顧客のアプリの BFF が、ログインの直後に送る。D-26）
+		// 本人は、P で受信箱を登録でき、一覧に載る（顧客のアプリの BFF が、ログインの直後に送る）
 		// ほかのテストが alice の一覧を空と見るので、別の利用者で確かめる
 		String inbox = "AAAAAAAAAAAAAAAAAAAAAA";
 		String carol = loginToken(LOGIN_KEY, "at+jwt", aClaims(key, "carol").audience("insurer-auth").build());
@@ -157,7 +157,7 @@ class AuthFeaturesTest extends AuthTestSupport {
 		String uri = "http://localhost/passkeys/mine";
 		String p = loginToken(LOGIN_KEY, "at+jwt", aClaims(key, "alice").audience("insurer-auth").build());
 		given(this.directory.listOf("alice")).willReturn(Map.of("userHandle", "YWxpY2U", "passkeys", List.of(Map.of("id", "cred", "label", "x", "created", 1))));
-		// トークンがなければ、一覧は出ない。本人には、本人の一覧だけを返す（公開鍵は含まない。D-43）
+		// トークンがなければ、一覧は出ない。本人には、本人の一覧だけを返す（公開鍵は含まない）
 		assertThat(this.mvc.perform(get("/passkeys/mine")).andReturn().getResponse().getStatus()).isEqualTo(401);
 		String body = this.mvc
 			.perform(get("/passkeys/mine").header("Authorization", "DPoP " + p).header("DPoP", dpopProof(key, "GET", uri, p)))
