@@ -1,0 +1,230 @@
+AWSTemplateFormatVersion: "2010-09-09"
+# 段 D の D1-b-2 の確かめの役のスタック。検証のときだけ作り、終わったら消す（aws/scenarios.sh）。月額の固定費のある部品は置かない。
+# 1 つのタスクに、役ごとの svid-helper（6 つ）と、試験の本体（runner）を並べる。runner は、probe を子のプロセスで呼ぶ（PROBE_MODE=process）。
+# 役は auth、sales-agent、insurer-mcp、insurer-backend を Service Connect の名前で呼ぶ。Service Connect はサービスのタスクでしか使えないので
+# （単独のタスクは支えない。ECS の資料）、RunTask ではなく、1 タスクのサービスにする。ECS Exec は使わない（D1-b-2 の計画）。
+# 役の身元は、ファミリー（$Prefix-scenarios）とコンテナの名前（svid-helper-<役>）の組で決まる。登録は ecs のスタックの ScenarioRoles。
+# runner は 14 件を 1 回回し、記録をログに書いてから、止まらずに待つ（止まると、サービスが同じ試験を回し直すため）。回し直しは RunId を変える。
+# CloudFormation は ASCII 以外の文字を「?」に置き換えるので、Description と Metadata は英語で書く（docs/findings.md）。
+Description: >-
+  gekko13 D1 attack scenarios (stage D1-b-2), created only while verifying. One service with one task: six spiffe-helper
+  containers, one per scenario role, and a runner that executes the scenario tests once, logs the records and then idles.
+  It is a service rather than a standalone task because Service Connect supports only tasks that services create.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
+Parameters:
+  Prefix:
+    Type: String
+    Default: gekko13
+  ClusterName:
+    Type: String
+  CapacityProviderName:
+    Type: String
+  ExecutionRoleArn:
+    Type: String
+  LogGroupName:
+    Type: String
+  AppImage:
+    Type: String
+    Description: URI and tag of the gekko13/node image (helper-config writes the spiffe-helper configs)
+  ScenariosImage:
+    Type: String
+    Description: URI and tag of the scenarios image (Dockerfile target scenarios)
+  SpiffeHelperImage:
+    Type: String
+  RpId:
+    Type: String
+    Description: Domain name of the CloudFront distribution (the public origin and the passkey RP ID)
+  DemoPasswordParameter:
+    Type: String
+    Default: /gekko13/login/demo-password
+  RunId:
+    Type: String
+    Default: "1"
+    Description: Change this to run the scenarios again (a new task definition starts a new task)
+
+Resources:
+  ScenariosTask:
+    Type: AWS::ECS::TaskDefinition
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          Each scenario role gets its own SVID from its own spiffe-helper container, selected by family and container name.
+          The hijacked replicas share the SPIFFE IDs of the real services; the intruder, operator and auditor have test-only IDs
+        must: Never pass the agent socket to the runner. Never keep this stack after the verification
+    Properties:
+      Family: !Sub "${Prefix}-scenarios"
+      RequiresCompatibilities: [EC2]
+      NetworkMode: bridge
+      ExecutionRoleArn: !Ref ExecutionRoleArn
+      Volumes:
+        - { Name: helper }
+        - { Name: sockets, Host: { SourcePath: /var/run/gekko13/spire-sockets } }
+        - { Name: svid-customer-app }
+        - { Name: svid-sales-agent }
+        - { Name: svid-mcp-1 }
+        - { Name: svid-intruder }
+        - { Name: svid-operator }
+        - { Name: svid-auditor }
+      ContainerDefinitions:
+        # 顧客のアプリの役だけが、ログインサーバーへのクライアント認証に JWT-SVID を使う
+        - Name: helper-config
+          Image: !Ref AppImage
+          Essential: false
+          MemoryReservation: 16
+          Command:
+            - sh
+            - -c
+            - !Sub "sh scripts/helper-conf.sh /helper/plain.conf && JWT_AUDIENCE=https://${RpId}/login/realms/insurer sh scripts/helper-conf.sh /helper/jwt.conf"
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        - Name: svid-helper-customer-app
+          Image: !Ref SpiffeHelperImage
+          Essential: true
+          MemoryReservation: 32
+          Command: ["-config", "/helper/jwt.conf"]
+          DependsOn: [{ ContainerName: helper-config, Condition: SUCCESS }]
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper, ReadOnly: true }
+            - { SourceVolume: sockets, ContainerPath: /run/spire/sockets, ReadOnly: true }
+            - { SourceVolume: svid-customer-app, ContainerPath: /svid }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        - Name: svid-helper-sales-agent
+          Image: !Ref SpiffeHelperImage
+          Essential: true
+          MemoryReservation: 32
+          Command: ["-config", "/helper/plain.conf"]
+          DependsOn: [{ ContainerName: helper-config, Condition: SUCCESS }]
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper, ReadOnly: true }
+            - { SourceVolume: sockets, ContainerPath: /run/spire/sockets, ReadOnly: true }
+            - { SourceVolume: svid-sales-agent, ContainerPath: /svid }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        - Name: svid-helper-mcp-1
+          Image: !Ref SpiffeHelperImage
+          Essential: true
+          MemoryReservation: 32
+          Command: ["-config", "/helper/plain.conf"]
+          DependsOn: [{ ContainerName: helper-config, Condition: SUCCESS }]
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper, ReadOnly: true }
+            - { SourceVolume: sockets, ContainerPath: /run/spire/sockets, ReadOnly: true }
+            - { SourceVolume: svid-mcp-1, ContainerPath: /svid }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        - Name: svid-helper-intruder
+          Image: !Ref SpiffeHelperImage
+          Essential: true
+          MemoryReservation: 32
+          Command: ["-config", "/helper/plain.conf"]
+          DependsOn: [{ ContainerName: helper-config, Condition: SUCCESS }]
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper, ReadOnly: true }
+            - { SourceVolume: sockets, ContainerPath: /run/spire/sockets, ReadOnly: true }
+            - { SourceVolume: svid-intruder, ContainerPath: /svid }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        - Name: svid-helper-operator
+          Image: !Ref SpiffeHelperImage
+          Essential: true
+          MemoryReservation: 32
+          Command: ["-config", "/helper/plain.conf"]
+          DependsOn: [{ ContainerName: helper-config, Condition: SUCCESS }]
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper, ReadOnly: true }
+            - { SourceVolume: sockets, ContainerPath: /run/spire/sockets, ReadOnly: true }
+            - { SourceVolume: svid-operator, ContainerPath: /svid }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        - Name: svid-helper-auditor
+          Image: !Ref SpiffeHelperImage
+          Essential: true
+          MemoryReservation: 32
+          Command: ["-config", "/helper/plain.conf"]
+          DependsOn: [{ ContainerName: helper-config, Condition: SUCCESS }]
+          MountPoints:
+            - { SourceVolume: helper, ContainerPath: /helper, ReadOnly: true }
+            - { SourceVolume: sockets, ContainerPath: /run/spire/sockets, ReadOnly: true }
+            - { SourceVolume: svid-auditor, ContainerPath: /svid }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+        # 6 つの SVID（と顧客のアプリの役の JWT-SVID）がそろうまで待ってから、14 件を 1 回回す。記録は 1 件 1 行で、
+        # 「SCENARIO_RECORD 」を付けてログに出す（aws/scenarios.sh results が写す）。終わりの行は「SCENARIO_DONE exit=<終了コード>」
+        - Name: runner
+          Image: !Ref ScenariosImage
+          Essential: true
+          MemoryReservation: 256
+          DependsOn:
+            - { ContainerName: svid-helper-customer-app, Condition: START }
+            - { ContainerName: svid-helper-sales-agent, Condition: START }
+            - { ContainerName: svid-helper-mcp-1, Condition: START }
+            - { ContainerName: svid-helper-intruder, Condition: START }
+            - { ContainerName: svid-helper-operator, Condition: START }
+            - { ContainerName: svid-helper-auditor, Condition: START }
+          Command:
+            - sh
+            - -c
+            - >-
+              for i in $(seq 1 60); do
+              n=0; for r in customer-app sales-agent mcp-1 intruder operator auditor; do [ -s /svid/$r/svid.pem ] && n=$((n+1)); done;
+              [ $n = 6 ] && [ -s /svid/customer-app/jwt_svid.token ] && break; sleep 2; done;
+              echo "SCENARIO_START run=$RUN_ID svids=$n";
+              node_modules/.bin/vitest run --config vitest.scenarios.config.ts test/scenarios/d1.test.ts; code=$?;
+              [ -f "$SCENARIO_OUT" ] && sed 's/^/SCENARIO_RECORD /' "$SCENARIO_OUT";
+              echo "SCENARIO_DONE exit=$code"; exec sleep infinity
+          Environment:
+            - { Name: RUN_ID, Value: !Ref RunId }
+            - { Name: PROBE_MODE, Value: process }
+            - { Name: SVID_ROOT, Value: /svid }
+            - { Name: TRUST_DOMAIN, Value: gekko13.internal }
+            - { Name: PUBLIC_ORIGIN, Value: !Sub "https://${RpId}" }
+            - { Name: ENTRY_URL, Value: !Sub "https://${RpId}" }
+            - { Name: RP_ID, Value: !Ref RpId }
+            - { Name: SCENARIO_OUT, Value: /tmp/d1-aws.jsonl }
+          Secrets:
+            - { Name: DEMO_PASSWORD, ValueFrom: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DemoPasswordParameter}" }
+          MountPoints:
+            - { SourceVolume: svid-customer-app, ContainerPath: /svid/customer-app, ReadOnly: true }
+            - { SourceVolume: svid-sales-agent, ContainerPath: /svid/sales-agent, ReadOnly: true }
+            - { SourceVolume: svid-mcp-1, ContainerPath: /svid/mcp-1, ReadOnly: true }
+            - { SourceVolume: svid-intruder, ContainerPath: /svid/intruder, ReadOnly: true }
+            - { SourceVolume: svid-operator, ContainerPath: /svid/operator, ReadOnly: true }
+            - { SourceVolume: svid-auditor, ContainerPath: /svid/auditor, ReadOnly: true }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref LogGroupName, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: scenarios, mode: non-blocking }
+
+  # 1 タスク。入れ替えのときは、古いタスクを止めてから新しいタスクを起こす（2 つが同時に回ると、登録の外しなどで役どうしがぶつかる）。
+  # Service Connect はクライアントとしてだけ使う（受け口は持たない）
+  ScenariosService:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: !Ref ClusterName
+      ServiceName: scenarios
+      TaskDefinition: !Ref ScenariosTask
+      CapacityProviderStrategy: [{ CapacityProvider: !Ref CapacityProviderName, Weight: 1 }]
+      DesiredCount: 1
+      DeploymentConfiguration: { MinimumHealthyPercent: 0, MaximumPercent: 100 }
+      ServiceConnectConfiguration:
+        Enabled: true
+        Namespace: !Sub "svc.${Prefix}.internal"
+
+Outputs:
+  ServiceName:
+    Value: !GetAtt ScenariosService.Name
+  TaskFamily:
+    Value: !Sub "${Prefix}-scenarios"

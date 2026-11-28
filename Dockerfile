@@ -5,6 +5,7 @@
 # npm のキャッシュは BuildKit に置く。依存の層とコードの層を分け、コードだけを直したときは、依存の層を送り直さない。
 # 既定のイメージの依存は JavaScript だけで、CPU に依らない（CPU ごとの部品が入ると、ここで止める）。
 # 営業 AI エージェントだけは、Claude Code の本体を入れた別のイメージ（--target sales-agent）にする。
+# 段 D の D1-b-2 の確かめの役と試験の本体は、別のイメージ（--target scenarios）にする。AWS の検証のときだけ動かす（aws/scenarios.yaml）。
 # spire-server の CLI を写す。AWS の段で、server のタスクの registrar（scripts/spire-registrar.sh）が使う。版は aws/deploy.sh と揃える。
 ARG SPIRE=1.15.3
 FROM ghcr.io/spiffe/spire-server:${SPIRE} AS spire
@@ -24,6 +25,14 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm case "$TARGETARCH" in amd64) cpu=x64 ;; arm64) cpu=arm64 ;; *) echo "知らない CPU: $TARGETARCH" >&2; exit 2 ;; esac; \
     npm ci --omit=dev --ignore-scripts --no-audit --no-fund --os=linux --cpu="$cpu" --libc=musl \
     && test -d "node_modules/@anthropic-ai/claude-agent-sdk-linux-$cpu-musl"
+
+# 確かめの役と試験の本体の依存。vitest の CPU ごとの部品（rollup など）があるので、動かす側の CPU の musl 版を入れる
+FROM --platform=$BUILDPLATFORM node:24-alpine AS scenarios-deps
+ARG TARGETARCH
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm case "$TARGETARCH" in amd64) cpu=x64 ;; arm64) cpu=arm64 ;; *) echo "知らない CPU: $TARGETARCH" >&2; exit 2 ;; esac; \
+    npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu="$cpu" --libc=musl
 
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /app
@@ -46,6 +55,14 @@ COPY packages packages
 COPY services/sales-agent services/sales-agent
 ENV SERVICE=sales-agent
 CMD ["sh", "-c", "exec node services/${SERVICE}/src/main.ts"]
+
+# 確かめの役と試験の本体（--target scenarios）。probe は同じタスクの子のプロセスで動かす（PROBE_MODE=process）
+FROM runtime AS scenarios
+COPY --from=scenarios-deps /app/node_modules node_modules
+COPY package.json tsconfig.json vitest.scenarios.config.ts ./
+COPY test/scenarios test/scenarios
+ENV PROBE_MODE=process
+CMD ["node_modules/.bin/vitest", "run", "--config", "vitest.scenarios.config.ts", "test/scenarios/d1.test.ts"]
 
 # 既定のイメージ（顧客のアプリ、台本の営業 AI エージェント、ほかの部品）。最後の段にして、--target なしで作る
 FROM runtime AS app

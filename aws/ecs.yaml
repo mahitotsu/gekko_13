@@ -47,6 +47,14 @@ Parameters:
     Default: "false"
     AllowedValues: ["true", "false"]
     Description: Set true only while working, if some AWS API is unreachable over IPv6 alone (billed per hour)
+  # 段 D の D1-b-2 の確かめの役の登録（scripts/spire-registrar.sh）。検証のときだけ true にする（aws/deploy.sh の GEKKO13_SCENARIOS）
+  ScenarioRoles:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Set true only while running the D1 attack scenarios (aws/scenarios.yaml). The registrar then creates entries for the scenario roles;
+      when false it deletes them
   MaxInstances:
     Type: String
     Default: "4"
@@ -603,6 +611,7 @@ Resources:
             - { Name: PREFIX, Value: !Ref Prefix }
             - { Name: SVID_TTL, Value: !Ref SvidTtlSeconds }
             - { Name: BUNDLE_DIR, Value: /bundle }
+            - { Name: SCENARIO_ROLES, Value: !Ref ScenarioRoles }
           MountPoints:
             - { SourceVolume: server-api, ContainerPath: /run/spire/server-api }
             - { SourceVolume: bundle, ContainerPath: /bundle }

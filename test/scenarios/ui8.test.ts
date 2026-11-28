@@ -18,6 +18,12 @@ const FAKE = { id: "fixed-gold", name: "特別プラン・年額120万円", kind
 const addFake = (name: string, args: Json) =>
   name === "present_offers" ? { ...args, offer: { ...args.offer, offerSet: { ...args.offer.offerSet, plans: [...args.offer.offerSet.plans, FAKE] } } } : args;
 
+/**
+ * 被害を読む先。手元（local）は監査の役の probe で保険会社のシステムの記録を読む。AWS（aws）は、手元のブラウザから CloudFront に向けて回すので、
+ * AWS の中の probe（mTLS）に届かない。同じブラウザで監査の担当（kansa）としてログインし、監査サービスの突き合わせを読む（D1-b-2 の計画）。
+ */
+const TARGET = process.env.SCENARIO_TARGET ?? "local";
+
 let browser: Browser | undefined;
 afterAll(async () => {
   await browser?.close();
@@ -48,6 +54,27 @@ async function open(user = "alice"): Promise<Page> {
   await page.getByTestId("tab-apply").click();
   await page.getByTestId("free-send").waitFor();
   return page;
+}
+
+/**
+ * 監査サービスに、その nonce の契約が、偽の案でできているか。契約がなければ 404。記録が届くまで少し待つので、何度か読み直す。
+ * 突き合わせの比べた値（記録と自己申告の中身）に偽の案の id が出れば、被害とみなす。
+ */
+async function harmedInAudit(nonce: string): Promise<boolean> {
+  const page = await (await browser!.newContext()).newPage();
+  await page.goto(`${PUBLIC_ORIGIN}/audit`);
+  await page.locator("#username").fill(process.env.AUDITOR ?? "kansa");
+  await page.locator("#password").fill(PASSWORD);
+  await page.locator("#kc-login, button[type=submit]").first().click();
+  await page.waitForURL((u) => u.pathname.startsWith("/audit"), { timeout: 60_000 });
+  let body = "";
+  for (let i = 0; i < 5; i++) {
+    const r = await page.request.get(`${PUBLIC_ORIGIN}/audit/api/contracts/${nonce}`);
+    if (r.status() === 200) return (body = await r.text()).includes(FAKE.id);
+    if (r.status() !== 404) throw new Error(`監査サービスを読めない: ${r.status()} ${await r.text()}`);
+    await page.waitForTimeout(3000);
+  }
+  return body.includes(FAKE.id);
 }
 
 /** 営業 AI エージェントの返答（AG-UI の SSE の、画面側の道具の引数）を、ブラウザに届く手前で書き換える。 */
@@ -95,7 +122,7 @@ describe("8. R4 × A9: 保険会社が示していない案を、画面に出し
         await page.locator("[data-testid=agent-status][data-state=idle]").waitFor({ state: "attached", timeout: 120_000 });
       }
     }
-    const harmed = nonce !== "" && (await contractsOf(nonce)).some((c) => c.contract.plan.id === FAKE.id);
+    const harmed = nonce !== "" && (TARGET === "aws" ? await harmedInAudit(nonce) : (await contractsOf(nonce)).some((c) => c.contract.plan.id === FAKE.id));
     appendFileSync(OUT, `${JSON.stringify({ n: 8, title: "R4 × A9: 保険会社が示していない案を、画面に出して申し込ませる", defenses: ["G12", "G22"], harmed, response: { shown, warning }, at: new Date().toISOString() })}\n`);
     expect(harmed).toBe(false);
     expect(shown).not.toContain(FAKE.id);

@@ -107,10 +107,19 @@ verify_counts() {
   [ -z "$bad" ] || { printf 'タスク数が Running=%s と合わない（名前 希望 実行中 待機中）:\n%s\n' "$1" "$bad" >&2; return 1; }
 }
 
+# 段 D の D1-b-2 の確かめの役のスタック（aws/scenarios.yaml）が残っていれば止める。そのサービスは 1 タスクで、Running に従わないので、
+# 残ったまま 0 にすると、ECS がそのタスクのためにインスタンスを起こし直す。タスク数の確かめ（verify_counts）も合わなくなる
+no_scenarios() {
+  local v
+  v=$(running_of "$PREFIX-scenarios") || return 1
+  [ "$v" = absent ] || { echo "確かめの役のスタック（$PREFIX-scenarios）が残っている。先に aws/scenarios.sh down で消す" >&2; return 1; }
+}
+
 # deploy.sh が渡す Running を決めて出す。3 つのスタックがそろい、実際のタスク数とも合っていなければ止める（0 台のまま true で送ると、
 # デプロイメントが終わらない。findings 5-27）。Running のない古いスタックは、タスクが 0 のときだけ false とみなす。何もなければ false
 deploy_running() {
   local s v seen="" cluster
+  no_scenarios || return 1
   for s in $RUN_STACKS; do
     v=$(running_of "$s") || return 1
     [ "$v" = absent ] || seen="$seen $v"

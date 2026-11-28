@@ -10,6 +10,7 @@
 #   GEKKO13_ENGINE=claude で、営業 AI エージェントを本物の Claude にする（段 C。既定は台本）。持ち主のトークンは SSM に置く。
 #   SSM になければ、local/run/claude-oauth-token（持ち主が claude setup-token で作って置く）から、値を出さずに送る。
 #   GEKKO13_TRACING=false で、トレース（collector と計装）を外す。既定は入れる（判断 63）。
+#   GEKKO13_SCENARIOS=true で、段 D の D1-b-2 の確かめの役の SPIRE の登録を作る。既定で送ると消える。役のタスクは aws/scenarios.sh が起こす。
 # 順番: registry → イメージとリバースプロキシの zip → network → db（共有の Aurora）→ ecs（基盤）→ apps（Keycloak と auth）→ flow（主の流れのサービス）→ entry（入口のリバースプロキシ）→ edge（CloudFront のディストリビューション）。
 # 秘密は画面にもファイルにも出さない。SSM の SecureString（AWS 管理のキー。月額なし）に直接入れる。
 set -euo pipefail
@@ -33,9 +34,12 @@ HELPER=0.11.0
 OTEL=v0.51.0
 OTEL_SOURCE=public.ecr.aws/aws-observability/aws-otel-collector@sha256:955e240b27d7fd3c7995fd937db4b963975948eb553f656d8c37a564e5b5e07d
 TRACING=${GEKKO13_TRACING:-true}
+# 段 D の D1-b-2 の確かめの役の登録。true のときだけ作り、既定（false）で送ると消える。役のタスクは aws/scenarios.sh が起こす
+SCENARIOS=${GEKKO13_SCENARIOS:-false}
 ENGINE=${GEKKO13_ENGINE:-scripted}
 case $ENGINE in scripted | claude) ;; *) echo "GEKKO13_ENGINE は scripted か claude: $ENGINE" >&2; exit 2 ;; esac
 case $TRACING in true | false) ;; *) echo "GEKKO13_TRACING は true か false: $TRACING" >&2; exit 2 ;; esac
+case $SCENARIOS in true | false) ;; *) echo "GEKKO13_SCENARIOS は true か false: $SCENARIOS" >&2; exit 2 ;; esac
 # イメージのタグは、イメージごとの材料の、コミットした中身から作る（scripts/image-tag.sh）。材料が同じなら作り直さず、
 # タスクも入れ替わらない。材料にコミットしていない変更があれば、ここで止まる。どのコミットから作ったかは、ラベルに残す
 REVISION=$(git rev-parse HEAD)
@@ -248,6 +252,7 @@ cfn --stack-name "$PREFIX-ecs" --template-file "$(strip ecs)" --capabilities CAP
   "SpireAgentImage=$(dualstack "$(out "$PREFIX-registry" SpireAgentRepositoryUri)"):$SPIRE" \
   "SpiffeHelperImage=$(dualstack "$(out "$PREFIX-registry" SpiffeHelperRepositoryUri)"):$HELPER" \
   "DbInitImage=$(dualstack "$DB_INIT_REPO"):$DB_INIT_TAG" \
+  "ScenarioRoles=$SCENARIOS" \
   "DbHost=$DB_HOST"
 
 cfn --stack-name "$PREFIX-apps" --template-file "$(strip apps)" --parameter-overrides \

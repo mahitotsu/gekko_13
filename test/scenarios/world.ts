@@ -20,13 +20,31 @@ export const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN ?? "http://gekko13.localh
 /** passkey の RP ID（入口の名前）。 */
 export const RP_ID = new URL(PUBLIC_ORIGIN).hostname;
 
+/**
+ * 役と、その役のクライアント ID（SELF）。local/up.sh の PROBES と同じ表。
+ * AWS（PROBE_MODE=process）では、1 つのタスクに役ごとの svid-helper を並べ、それぞれが SVID_ROOT/<役> に書く（aws/scenarios.yaml）。
+ */
+const SELF: Record<Role, string> = {
+  "probe-customer-app": "customer-app",
+  "probe-sales-agent": "sales-agent",
+  "probe-mcp-1": "insurer-mcp",
+  "probe-intruder": "intruder",
+  "probe-operator": "operator",
+  "probe-auditor": "auditor",
+};
+
+/** 役のコマンドを、手元では役のコンテナ（docker exec）で、AWS では同じタスクの子のプロセスで動かす。 */
+function probeProcess(who: Role, command: string, args: object) {
+  const argv = ["test/scenarios/probe/probe.ts", command, JSON.stringify(args)];
+  const opts = { maxBuffer: 16 * 1024 * 1024 };
+  if (process.env.PROBE_MODE !== "process") return run("docker", ["exec", `gekko13-${who}`, "node", ...argv], opts);
+  const role = who.replace(/^probe-/, "");
+  return run(process.execPath, argv, { ...opts, env: { ...process.env, SELF: SELF[who], SVID_DIR: `${process.env.SVID_ROOT ?? "/svid"}/${role}` } });
+}
+
 export async function probe(who: Role, command: string, args: object = {}): Promise<Json> {
   try {
-    const { stdout } = await run(
-      "docker",
-      ["exec", `gekko13-${who}`, "node", "test/scenarios/probe/probe.ts", command, JSON.stringify(args)],
-      { maxBuffer: 16 * 1024 * 1024 },
-    );
+    const { stdout } = await probeProcess(who, command, args);
     return JSON.parse(stdout.trim().split("\n").at(-1)!);
   } catch (e) {
     const out = (e as { stdout?: string }).stdout?.trim().split("\n").at(-1);

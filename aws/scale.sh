@@ -28,6 +28,7 @@ wait_until() { # wait_until <秒> <関数と引数…>
   done
 }
 
+no_scenarios
 case "$MODE" in
   down)
     if [ "${GEKKO13_CANCEL:-}" = 1 ]; then
