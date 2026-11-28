@@ -66,17 +66,24 @@ local/up.sh sales-agent insurer-mcp   # 切り方を外して戻す
 期待する結果: 切り方を付けても、`1 ログイン` から `8c` までの行がどれも `"ok":true` になる。`7c 会話の文とカードが 2 重に出ていない` も通る。
 
 ## 攻撃のシナリオをローカルで確かめる
-前の節と同じブラウザを立てたまま、D1 の 15 のシナリオ（[plan.md](plan.md) の 4-4）を回す。営業 AI エージェントは台本で動かす。確かめの役（乗っ取られた営業 AI エージェントと事務サービス、攻撃者、運用の担当、監査の役）は、検証のときだけ立てる。
+前の節と同じブラウザを立てたまま、D1 の 15 と D2 の 12 のシナリオ（[plan.md](plan.md) の 4-4）を回す。営業 AI エージェントは台本で動かす。確かめの役（乗っ取られた営業 AI エージェントと事務サービス、攻撃者、運用の担当、監査の役）は、検証のときだけ立てる。手元の SPIRE の agent は、一晩たつと SVID を出せなくなるので、先に立て直す。
 
 ```sh
+local/up.sh agent
 local/up.sh probes
 npm run scenarios:local
 ```
 
-期待する結果: `Tests 15 passed (15)` と出る。各件の手口と、断られた応答は、`local/run/scenarios/` の JSONL に 1 行ずつ残る（`SCENARIO_OUT` で置き場所を替えられる）。`"harmed":true` の行があれば、被害が出ている。確かめの役のコンテナは `gekko13-probe-` で始まり、`local/up.sh probes` を回し直すと立て直される。
+期待する結果: `Tests 27 passed (27)` と出る。1 つの段だけを回すときは、試験のファイルを渡す。D1 は `test/scenarios/d1.test.ts` と `ui8.test.ts`、D2 は `test/scenarios/d2.test.ts` と `ui24.test.ts` である。
+
+```sh
+npx vitest run --config vitest.scenarios.config.ts test/scenarios/d2.test.ts test/scenarios/ui24.test.ts
+```
+
+各件の手口と、断られた応答は、`local/run/scenarios/` の JSONL に 1 行ずつ残る（`SCENARIO_OUT` で置き場所を替えられる）。`"harmed":true` の行があれば、被害が出ている。確かめの役のコンテナは `gekko13-probe-` で始まり、`local/up.sh probes` を回し直すと立て直される。
 
 ## 攻撃のシナリオを AWS で確かめる
-D1 の 15 のシナリオを、AWS の基盤で回す。画面のシナリオ 8 を除く 14 件は、確かめの役と試験の本体を 1 つのタスクで動かす（[判断 66](design-decisions.md)）。シナリオ 8 は、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
+D1 の 15 か D2 の 12 のシナリオを、AWS の基盤で回す。画面のシナリオ（D1 は 8、D2 は 24）を除く件は、確かめの役と試験の本体を 1 つのタスクで動かす（[判断 66](design-decisions.md)）。画面のシナリオは、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
 
 1. 確かめの役の SPIRE の登録を作って送り、主の流れを起こす。
 
@@ -85,16 +92,16 @@ GEKKO13_SCENARIOS=true aws/deploy.sh
 aws/scale.sh up
 ```
 
-2. 確かめの役のタスクを起こし、記録を写す。`up` は、登録がないか、主の流れが起きていなければ、何もせずに止まる。回し直すときは、`up` をもう一度回す（新しいタスクが 1 回回す）。
+2. 確かめの役のタスクを起こし、記録を写す。回す試験は、2 つめの引数で `d1` か `d2` を選ぶ（既定は `d1`）。`up` は、登録がないか、主の流れが起きていなければ、何もせずに止まる。回し直すときは、`up` をもう一度回す（新しいタスクが 1 回回す）。
 
 ```sh
-aws/scenarios.sh up
-aws/scenarios.sh results
+aws/scenarios.sh up d2
+aws/scenarios.sh results d2
 ```
 
-期待する結果: `SCENARIO_DONE exit=0` と `記録 14 件を local/run/scenarios/d1-aws.jsonl に写した` と出る。`"harmed":true` の行があれば、被害が出ている。
+期待する結果: `SCENARIO_DONE exit=0` と、`記録 11 件を local/run/scenarios/d2-aws.jsonl に写した`（d1 なら 14 件、`d1-aws.jsonl`）と出る。`results` は、いまのタスクが別の試験を回していれば、写さずに止まる。`"harmed":true` の行があれば、被害が出ている。
 
-3. シナリオ 8 を、手元のブラウザ（前の節と同じ Playwright）から入口に向けて回す。被害は、監査の担当として監査サービスの突き合わせを読んで判定する（`SCENARIO_TARGET=aws`）。パスワードは画面に出さず、環境変数で渡す。
+3. 画面のシナリオを、手元のブラウザ（前の節と同じ Playwright）から入口に向けて回す。D2 なら、下の `ui8` を `ui24` に替える。被害は、監査の担当として監査サービスの突き合わせを読んで判定する（`SCENARIO_TARGET=aws`）。パスワードは画面に出さず、環境変数で渡す。
 
 ```sh
 DEMO_PASSWORD=$(aws ssm get-parameter --region ap-northeast-1 --name /gekko13/login/demo-password --with-decryption --query Parameter.Value --output text) \
