@@ -129,7 +129,7 @@
 | [5-43](findings/5-43.md) | Service Connect を使う bridge のタスクに extraHosts を付けると、docker がコンテナを作れなかった | 段 D |
 | [5-44](findings/5-44.md) | extraHosts を外して docker0 のアドレスを基盤で決めた版は、AWS で起動し、主の流れが通った。Claude Code のトレースは届いており、X-Ray では営業 AI エージェントの区間の中に畳まれていた | 段 D |
 | [5-45](findings/5-45.md) | 握手の前の送り直しを延ばし、ヘルスチェックを 5 秒にしても、0 台から使えるまでは 316〜420 秒で、予測（3 回とも 300 秒以内）は外れた。最初の流れは 4 回中 3 回で 1 回目に通った | 段 D |
-| [5-46](findings/5-46.md) | 手元で、D1 の 15 のシナリオすべてで被害が出なかった。13 件は gekko_11 の表の防御で止まり、2 件は、より手前の署名の確かめで止まった | 段 D |
+| [5-46](findings/5-46.md) | 手元で、D1 の 15 のシナリオすべてで被害が出なかった。13 件はシナリオの表の「止める防御」で止まり、2 件は、より手前の署名の確かめで止まった | 段 D |
 | [5-47](findings/5-47.md) | AWS でも、D1 の 15 のシナリオすべてで被害が出なかった。断った応答と止めた防御は、15 件とも手元と同じだった | 段 D |
 | [5-48](findings/5-48.md) | 手元で、D2 の 12 のシナリオすべてで被害が出なかった。止まり方は、12 件とも測る前の予測どおりだった | 段 D |
 | [5-49](findings/5-49.md) | AWS でも、D2 の 12 のシナリオすべてで被害が出なかった。断った応答は 12 件とも手元と同じだった | 段 D |
@@ -182,7 +182,7 @@
 | [判断 43](decisions/43.md) | サービスの言語は、エンタープライズで使われる言語を、それぞれの得意な所に当てる。TypeScript は顧客のアプリ、営業 AI エージェント、入口のリバースプロキシ。Java は Keycloak、auth、保険会社のシステム。Python は事務サービス（MCP サーバー）。Go は監査サービスで、gekko_11 の Java から書き直す | 承認 |
 | [判断 44](decisions/44.md) | サービスのトークンの確かめは、TypeScript、Java、Python で書き、共通の試験の例で揃える。例は、トークンと、期待する結果（通すか、どの理由で拒むか）の組を JSON で置き、3 つの言語の試験が同じ例を読む。Go の監査サービスは、サービスのトークンを受け取らない | 承認 |
 | [判断 45](decisions/45.md) | サービスから Keycloak への呼び出し（公開鍵の一覧とトークンの受け口）は、CloudFront を通した公開の名前（HTTPS）で呼ぶ | 承認 |
-| [判断 46](decisions/46.md) | JWT-SVID でのクライアント認証（gekko_11 の D-38）のため、SPIRE server のタスクで bundle endpoint（`https_web`）を開き、Keycloak がそこから SPIRE の JWT の公開鍵を読む。証明書は `aws/deploy.sh` が自己署名で作って SSM に置き、Keycloak の truststore に入れる | 承認 |
+| [判断 46](decisions/46.md) | 顧客のアプリが JWT-SVID でログインサーバーにクライアント認証できるように、SPIRE server のタスクで bundle endpoint（`https_web`）を開き、Keycloak がそこから SPIRE の JWT の公開鍵を読む。証明書は `aws/deploy.sh` が自己署名で作って SSM に置き、Keycloak の truststore に入れる | 承認 |
 | [判断 47](decisions/47.md) | D1-a2 で新しく載せるサービスは、まず 1 タスクにし、gekko_11 と同じく状態をメモリに持つ。冗長化（状態を Aurora に移して 2 タスクにする）は D1-a3 で行う。すでに 2 タスクの auth だけは、D1-a2 で状態を Aurora に移す | 承認 |
 | [判断 48](decisions/48.md) | gekko_11 の token-guard は、Envoy から呼ぶサーバーをやめ、ライブラリ（`packages/token-guard`）にする。営業 AI エージェントは、受け口で A と DPoP を確かめ、事務サービスを呼ぶたびに A を B に替える | 承認 |
 | [判断 49](decisions/49.md) | 事務サービス（Python）は、uvicorn で SVID の mTLS を受け、相手の証明書を、接続ができたときに相手のアドレスをキーに控えて読む。呼ぶ側は、握手のあとに相手の SPIFFE ID を確かめてから要求を送る、小さな HTTP/1.1 の呼び出しを使う | 承認 |
