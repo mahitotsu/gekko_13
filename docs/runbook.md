@@ -5,7 +5,7 @@
 ## 要旨
 - AWS は `aws/deploy.sh` で作り、`aws/scale.sh up` でインスタンスを起動し、`aws/scale.sh down` でタスクとインスタンスを 0 にする。
 - 使わない間も、スタックは消さない。インスタンスとタスクを 0 にすれば、残る固定費はホストゾーンとアラームの月 1 ドル未満と、保存の費用だけになる（[使わない間の費用](#使わない間の費用)）。
-- インスタンスはプライベートのサブネットに置き、外からは CloudFront から入口のリバースプロキシ（Lambda の Web Functions）を通してだけ届く。インスタンスが入れ替わっても、向け直しは要らない。
+- インスタンスはプライベートのサブネットに置き、外からは CloudFront から入口のリバースプロキシ（Lambda の Web Functions）を通してだけ届く。インスタンスが入れ替わっても、切り替えは要らない。
 - 今の AWS のサービスは 7 つ。apps のスタックに keycloak と auth、flow のスタックに顧客のアプリ、営業 AI エージェント、事務サービス、保険会社のシステム、監査サービスがある。
 
 ## 実行前の約束
@@ -15,8 +15,8 @@
 
 ## 前提
 - Node.js 24 以上、docker（buildx を含む）、openssl。`docker compose` は要らない。
-- AWS の段では、AWS CLI v2 も要る。
-- AWS の段では、東京リージョン（ap-northeast-1）で、次の資源を作れる権限が要る。
+- AWS のステップでは、AWS CLI v2 も要る。
+- AWS のステップでは、東京リージョン（ap-northeast-1）で、次の資源を作れる権限が要る。
   - 基盤: CloudFormation、IAM、EC2、Auto Scaling、ECS、ECR
   - 保存と発見: EFS、Aurora（RDS）、Cloud Map、Route 53（Cloud Map が作るホストゾーン）、Application Auto Scaling
   - 入口: Lambda（Web Functions と NetworkConnector）、S3（リバースプロキシの zip）、CloudFront
@@ -27,7 +27,7 @@
 ```sh
 npm test
 ```
-期待する結果: 型の検査（Node と、顧客のアプリの画面）と lint が通り、テストが `76 passed` になる。続けて、事務サービス（Python）の lint と試験が `21 passed` になり、監査サービス（Go）の試験が `ok` になる。続けて、CloudFormation のテンプレートの検査（`scripts/check-templates.sh`）が、何も出さずに通る。認可サーバーとログインサーバーの拡張（Java）の単体のテストは、イメージのビルドの中で回る（次の節）。
+期待する結果: 型の検査（Node と、顧客のアプリの画面）と lint が通り、テストが `76 passed` になる。続けて、事務サービス（Python）の lint とテストが `21 passed` になり、監査サービス（Go）のテストが `ok` になる。続けて、CloudFormation のテンプレートの検査（`scripts/check-templates.sh`）が、何も出さずに通る。認可サーバーとログインサーバーの拡張（Java）の単体のテストは、イメージのビルドの中で回る（次の節）。
 
 ## ログインをローカルで確かめる
 `local/up.sh` は、PostgreSQL、SPIRE、入口のリバースプロキシと、次のサービスを立てる。ログインサーバー（`services/keycloak`）、認可サーバー（`services/auth`）、顧客のアプリ（`services/customer-app`）、営業 AI エージェント、事務サービス、保険会社のシステム、監査サービスである。入口は `http://gekko13.localhost:18000/` で、固定の利用者（alice など）のパスワードは `demo` である。確かめは、Docker の Playwright のブラウザと仮想の認証器で回す。
@@ -39,16 +39,16 @@ docker run -d --rm --name gekko13-browser --network host --init --add-host gekko
 node scripts/ui-login.ts
 ```
 
-期待する結果: `1 パスワードでログイン`、`2 パスキーを登録`、`3 パスキーでログイン` の 3 行がどれも `"ok":true` で、最後に `"判定","ok":true` と出る。ログインサーバーの起動に 1 分ほどかかるので、`local/up.sh` の直後は失敗することがある。1 つのサービスだけを作り直すときは、`local/up.sh <サービス>` を回す。サービスの名前は、`local/up.sh` の冒頭にある。レルムの JSON を直したときは `local/reset-keycloak.sh` を回し、そのあと `docker restart gekko13-auth` で auth を起こし直す（レルムは、すでにあれば取り込まない。auth は、前の管理のトークンを持ち続ける）。
+期待する結果: `1 パスワードでログイン`、`2 パスキーを登録`、`3 パスキーでログイン` の 3 行がどれも `"ok":true` で、最後に `"判定","ok":true` と出る。ログインサーバーの起動に 1 分ほどかかるので、`local/up.sh` の直後は失敗することがある。1 つのサービスだけを作り直すときは、`local/up.sh <サービス>` を回す。サービスの名前は、`local/up.sh` の冒頭にある。レルムの JSON を直したときは `local/reset-keycloak.sh` を回し、そのあと `docker restart gekko13-auth` で auth を再起動する（レルムは、すでにあればインポートしない。auth は、前の管理のトークンを持ち続ける）。
 
-## 主の流れと監査の画面をローカルで確かめる
-前の節のブラウザを立てたまま、主の流れの確かめを回す。営業 AI エージェントは台本で動く。
+## メインフローと監査の画面をローカルで確かめる
+前の節のブラウザを立てたまま、メインフローの確かめを回す。営業 AI エージェントはスクリプトで動く。
 
 ```sh
 node scripts/ui-flow.ts
 ```
 
-期待する結果: `1 ログイン` から `8c 監査の担当は顧客のアプリにログインできない` までの行がどれも `"ok":true` で、最後に `"判定","ok":true` と出る。8 の段は、監査の担当（kansa）が別のブラウザで `/audit` にログインして確かめる。顧客は監査の画面を、監査の担当は顧客のアプリを、ログインサーバーの画面で断られる。事務サービス（Python）の試験は `scripts/test-python.sh`、監査サービス（Go）の試験は `scripts/test-go.sh` で回る（`npm test` も回す）。保険会社のシステム（Java）の試験は、イメージのビルドの中で回る。
+期待する結果: `1 ログイン` から `8c 監査の担当は顧客のアプリにログインできない` までの行がどれも `"ok":true` で、最後に `"判定","ok":true` と出る。ステップ 8 は、監査の担当（kansa）が別のブラウザで `/audit` にログインして確かめる。顧客は監査の画面を、監査の担当は顧客のアプリを、ログインサーバーの画面で断られる。事務サービス（Python）のテストは `scripts/test-python.sh`、監査サービス（Go）のテストは `scripts/test-go.sh` で回る（`npm test` も回す）。保険会社のシステム（Java）のテストは、イメージのビルドの中で回る。
 
 ホストが眠ったあとは、手元の SPIRE の agent が立ち直れず、SVID が書かれないことがある（[findings 5-22](knowledge/findings/5-22.md)）。そのときは `local/up.sh agent` で agent だけを立て直す（`local/down.sh` は `local/run` を全部消すので使わない）。
 
@@ -60,13 +60,13 @@ node scripts/ui-flow.ts
 local/up.sh sales-agent insurer-mcp   # 切り方を外して戻す
 ```
 
-- `GEKKO13_FAULT_CUT_STREAM=1`: 営業 AI エージェントが、回を流している途中でつなぎを切る（各 runId の 1 回目だけ）。画面が同じ runId で送り直し、流し直しで続くかを見る。
-- `GEKKO13_FAULT_DROP_SUBMIT_REPLY=1`: 事務サービスが、各 nonce の最初の提出の返事を捨てる。契約はできたのに返事が届かなかった場面で、送り直しても契約が 1 つのままかを見る。
+- `GEKKO13_FAULT_CUT_STREAM=1`: 営業 AI エージェントが、回を流している途中で接続を切る（各 runId の 1 回目だけ）。画面が同じ runId でリトライし、流し直しで続くかを見る。
+- `GEKKO13_FAULT_DROP_SUBMIT_REPLY=1`: 事務サービスが、各 nonce の最初の提出の返事を捨てる。契約はできたのに返事が届かなかった場面で、リトライしても契約が 1 つのままかを見る。
 
 期待する結果: 切り方を付けても、`1 ログイン` から `8c` までの行がどれも `"ok":true` になる。`7c 会話の文とカードが 2 重に出ていない` も通る。
 
 ## 攻撃のシナリオをローカルで確かめる
-前の節と同じブラウザを立てたまま、D1 の 15 と D2 の 12 のシナリオ（[plan.md](plan.md) の 4-4）を回す。営業 AI エージェントは台本で動かす。確かめの役（乗っ取られた営業 AI エージェントと事務サービス、攻撃者、運用の担当、監査の役）は、検証のときだけ立てる。手元の SPIRE の agent は、一晩たつと SVID を出せなくなるので、先に立て直す。
+前の節と同じブラウザを立てたまま、D1 の 15 と D2 の 12 のシナリオ（[plan.md](plan.md) の 4-4）を回す。営業 AI エージェントはスクリプトで動かす。プローブ（乗っ取られた営業 AI エージェントと事務サービス、攻撃者、運用の担当、監査の役）は、検証のときだけ立てる。手元の SPIRE の agent は、一晩たつと SVID を出せなくなるので、先に立て直す。
 
 ```sh
 local/up.sh agent
@@ -74,32 +74,32 @@ local/up.sh probes
 npm run scenarios:local
 ```
 
-期待する結果: `Tests 27 passed (27)` と出る。1 つの段だけを回すときは、試験のファイルを渡す。D1 は `test/scenarios/d1.test.ts` と `ui8.test.ts`、D2 は `test/scenarios/d2.test.ts` と `ui24.test.ts` である。
+期待する結果: `Tests 27 passed (27)` と出る。1 つのステップだけを回すときは、テストのファイルを渡す。D1 は `test/scenarios/d1.test.ts` と `ui8.test.ts`、D2 は `test/scenarios/d2.test.ts` と `ui24.test.ts` である。
 
 ```sh
 npx vitest run --config vitest.scenarios.config.ts test/scenarios/d2.test.ts test/scenarios/ui24.test.ts
 ```
 
-各件の手口と、断られた応答は、`local/run/scenarios/` の JSONL に 1 行ずつ残る（`SCENARIO_OUT` で置き場所を替えられる）。`"harmed":true` の行があれば、被害が出ている。確かめの役のコンテナは `gekko13-probe-` で始まり、`local/up.sh probes` を回し直すと立て直される。
+各件の手口と、断られた応答は、`local/run/scenarios/` の JSONL に 1 行ずつ残る（`SCENARIO_OUT` で置き場所を替えられる）。`"harmed":true` の行があれば、被害が出ている。プローブのコンテナは `gekko13-probe-` で始まり、`local/up.sh probes` を回し直すと立て直される。
 
 ## 攻撃のシナリオを AWS で確かめる
-D1 の 15 か D2 の 12 のシナリオを、AWS の基盤で回す。画面のシナリオ（D1 は 8、D2 は 24）を除く件は、確かめの役と試験の本体を 1 つのタスクで動かす（[判断 66](knowledge/README.md#判断の索引)）。画面のシナリオは、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
+D1 の 15 か D2 の 12 のシナリオを、AWS の基盤で回す。画面のシナリオ（D1 は 8、D2 は 24）を除く件は、プローブとテストの本体を 1 つのタスクで動かす（[判断 66](knowledge/README.md#判断の索引)）。画面のシナリオは、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
 
-1. 確かめの役の SPIRE の登録を作って送り、主の流れを起こす。
+1. プローブの SPIRE の登録を作って送り、メインフローのサービスを起動する。
 
 ```sh
 GEKKO13_SCENARIOS=true aws/deploy.sh
 aws/scale.sh up
 ```
 
-2. 確かめの役のタスクを起こし、記録を写す。回す試験は、2 つめの引数で `d1` か `d2` を選ぶ（既定は `d1`）。`up` は、登録がないか、主の流れが起きていなければ、何もせずに止まる。回し直すときは、`up` をもう一度回す（新しいタスクが 1 回回す）。
+2. プローブのタスクを起動し、記録を写す。回すテストは、2 つめの引数で `d1` か `d2` を選ぶ（既定は `d1`）。`up` は、登録がないか、メインフローが起きていなければ、何もせずに止まる。回し直すときは、`up` をもう一度回す（新しいタスクが 1 回回す）。
 
 ```sh
 aws/scenarios.sh up d2
 aws/scenarios.sh results d2
 ```
 
-期待する結果: `SCENARIO_DONE exit=0` と、`記録 11 件を local/run/scenarios/d2-aws.jsonl に写した`（d1 なら 14 件、`d1-aws.jsonl`）と出る。`results` は、いまのタスクが別の試験を回していれば、写さずに止まる。`"harmed":true` の行があれば、被害が出ている。
+期待する結果: `SCENARIO_DONE exit=0` と、`記録 11 件を local/run/scenarios/d2-aws.jsonl に写した`（d1 なら 14 件、`d1-aws.jsonl`）と出る。`results` は、いまのタスクが別のテストを回していれば、写さずに止まる。`"harmed":true` の行があれば、被害が出ている。
 
 3. 画面のシナリオを、手元のブラウザ（前の節と同じ Playwright）から入口に向けて回す。D2 なら、下の `ui8` を `ui24` に替える。被害は、監査の担当として監査サービスの突き合わせを読んで判定する（`SCENARIO_TARGET=aws`）。パスワードは画面に出さず、環境変数で渡す。
 
@@ -109,7 +109,7 @@ PUBLIC_ORIGIN=https://<配信の名前> SCENARIO_TARGET=aws SCENARIO_OUT=local/r
 npx vitest run --config vitest.scenarios.config.ts test/scenarios/ui8.test.ts
 ```
 
-4. 片づける。確かめの役のスタックを消すのは、持ち主に確かめてから行う。スタックが残っている間は、`aws/scale.sh` と `aws/deploy.sh` が止まる。登録は、台が起きているうちにフラグなしで送って消し、registrar のログに `deleted scenario role entry` が 6 行出たことを確かめてから 0 台にする。
+4. 片づける。プローブのスタックを消すのは、持ち主に確かめてから行う。スタックが残っている間は、`aws/scale.sh` と `aws/deploy.sh` が止まる。登録は、インスタンスが起動しているうちにフラグなしで送って消し、registrar のログに `deleted scenario role entry` が 6 行出たことを確かめてから 0 台にする。
 
 ```sh
 aws/scenarios.sh down
@@ -136,13 +136,13 @@ GEKKO13_AZS=2 GEKKO13_MAX_HOSTS=2 aws/deploy.sh
 | 3 | db | Aurora |
 | 4 | ecs | 基盤（クラスター、インスタンス、SPIRE） |
 | 5 | apps | keycloak と auth |
-| 6 | flow | 主の流れのサービス |
+| 6 | flow | メインフローのサービス |
 | 7 | entry | 入口のリバースプロキシ |
 | 8 | edge | ディストリビューション |
 
-db は、初めて作るときに 10 分ほどかかる。初めて作った直後は、タスクもインスタンスも 0 のままである。`aws/scale.sh up` で起こすと、どのサービスも 2 タスクで動く。2 つの AZ に散らすので、インスタンスは 2 台以上になる。サービスを新しく足したときは、送ったあとに、そのサービスを呼ぶ側のタスクを入れ替える（[findings 5-23](knowledge/findings/5-23.md)）。
+db は、初めて作るときに 10 分ほどかかる。初めて作った直後は、タスクもインスタンスも 0 のままである。`aws/scale.sh up` で起動すると、どのサービスも 2 タスクで動く。2 つの AZ に散らすので、インスタンスは 2 台以上になる。サービスを新しく足したときは、送ったあとに、そのサービスを呼ぶ側のタスクを入れ替える（[findings 5-23](knowledge/findings/5-23.md)）。
 
-`aws/deploy.sh` は、初めて回すときに、秘密を作って SSM の SecureString に置く。Aurora の管理者とサービスごとのパスワード、auth の署名鍵、SPIRE のルート CA の鍵と証明書である。どれも、すでにあれば作り直さない。SPIRE のルート CA は、鍵と証明書の片方だけがあると止まる（作り直すと、トラストアンカーが替わるため）。ディストリビューションを初めて作ったときは、keycloak が 0 タスクのままになる（ディストリビューションのドメイン名から、自分の URL を作るため）。そのときは、もう一度 `aws/deploy.sh` を回してから、`aws/scale.sh up` で起こす。
+`aws/deploy.sh` は、初めて回すときに、秘密を作って SSM の SecureString に置く。Aurora の管理者とサービスごとのパスワード、auth の署名鍵、SPIRE のルート CA の鍵と証明書である。どれも、すでにあれば作り直さない。SPIRE のルート CA は、鍵と証明書の片方だけがあると止まる（作り直すと、トラストアンカーが替わるため）。ディストリビューションを初めて作ったときは、keycloak が 0 タスクのままになる（ディストリビューションのドメイン名から、自分の URL を作るため）。そのときは、もう一度 `aws/deploy.sh` を回してから、`aws/scale.sh up` で起動する。
 
 メモリを測るときは、`GEKKO13_CONTAINER_INSIGHTS=enabled` を足す。測り終えたら、付けずに回し直して止める。
 
@@ -154,10 +154,10 @@ aws/scale.sh down    # Running を false にし、タスクが 0 になったら
 
 タスク数は、3 つのスタックのパラメーター `Running` だけで決まる（[判断 61](knowledge/README.md#判断の索引)）。`update-service` で直接変えない。スタックが更新中なら、`scale.sh` は何も変えずに止まる。急いで止めるときは、`GEKKO13_CANCEL=1 aws/scale.sh down` で更新を取り消してから 0 にする。`aws/deploy.sh` は `Running` を変えず、0 台のときは 0 台のまま送る。3 つのスタックの値がそろわないか、実際のタスク数と合わなければ、止まる。そのときは `aws/scale.sh` でそろえる。
 
-期待する結果: `up` は数分で `安定した（台 N 台）` と出る。主の流れのサービスを足してからは、起動の途中で 6 台まで増え、安定すると 3 台ほどになった（2026-11-22）。`down` は約 3 分で `台が 0 になった` と出る。SPIRE の登録と、Keycloak と auth のデータは Aurora に残り、ルート CA も変わらないので、`up` のあとも作り直しは要らない。Aurora が止まっていれば、SPIRE server のタスクの db-init が、再開するまで待つ（約 15 秒）。
+期待する結果: `up` は数分で `安定した（台 N 台）` と出る。メインフローのサービスを足してからは、起動の途中で 6 台まで増え、安定すると 3 台ほどになった（2026-11-22）。`down` は約 3 分で `台が 0 になった` と出る。SPIRE の登録と、Keycloak と auth のデータは Aurora に残り、ルート CA も変わらないので、`up` のあとも作り直しは要らない。Aurora が止まっていれば、SPIRE server のタスクの db-init が、再開するまで待つ（約 15 秒）。
 
 ## 入口（CloudFront とリバースプロキシ）
-入口は、CloudFront のディストリビューション（スタック `gekko13-edge`）から、入口のリバースプロキシ（スタック `gekko13-entry`、Lambda の Web Functions）を通る。CloudFront は OAC でリクエストに署名し、リバースプロキシは IAM の認証で、このディストリビューションからのリクエストだけを受ける。リバースプロキシは、パスで送り先を決める。`/login` と `/login/*` は keycloak へ、`/audit` と `/audit/*` は監査サービス（insurer-audit）へ、それ以外は顧客のアプリ（customer-app）へ送る。送り先は、名前空間 `svc.gekko13.internal` の SRV で見つける。ECS が正常なタスクを SRV に登録するので、インスタンスが入れ替わっても手で向け直すことはない。
+入口は、CloudFront のディストリビューション（スタック `gekko13-edge`）から、入口のリバースプロキシ（スタック `gekko13-entry`、Lambda の Web Functions）を通る。CloudFront は OAC でリクエストに署名し、リバースプロキシは IAM の認証で、このディストリビューションからのリクエストだけを受ける。リバースプロキシは、パスで転送先を決める。`/login` と `/login/*` は keycloak へ、`/audit` と `/audit/*` は監査サービス（insurer-audit）へ、それ以外は顧客のアプリ（customer-app）へ送る。転送先は、名前空間 `svc.gekko13.internal` の SRV で見つける。ECS が正常なタスクを SRV に登録するので、インスタンスが入れ替わっても手で切り替えることはない。
 
 起動したあとに、入口を通して届くかを確かめる。
 
@@ -177,27 +177,27 @@ DEMO_PASSWORD=$(aws ssm get-parameter --region ap-northeast-1 --name /gekko13/lo
   node scripts/ui-login.ts "https://$D"
 ```
 
-主の流れと監査の画面は、手元と同じ `scripts/ui-flow.ts` に入口を渡して確かめる（固定の利用者のパスワードの渡し方は上と同じ）。
+メインフローと監査の画面は、手元と同じ `scripts/ui-flow.ts` に入口を渡して確かめる（固定の利用者のパスワードの渡し方は上と同じ）。
 
-レルムの JSON（`services/keycloak/realm/insurer.json`）を直したときは、`aws/reset-keycloak.sh --yes` で Aurora の Keycloak のデータベースを作り直し、取り込み直させる。作り直す間は、auth も一緒に止まる（apps のスタックの `Running` を false にするため）。利用者が登録したパスキーとセッションは消え、戻せない。回す前に持ち主の承認を得る。auth は止まって起き直すので、作り直す前の Keycloak の管理のトークンは残らない。
+レルムの JSON（`services/keycloak/realm/insurer.json`）を直したときは、`aws/reset-keycloak.sh --yes` で Aurora の Keycloak のデータベースを作り直し、インポートし直させる。作り直す間は、auth も一緒に止まる（apps のスタックの `Running` を false にするため）。利用者が登録したパスキーとセッションは消え、戻せない。回す前に持ち主の承認を得る。auth は止まって起き直すので、作り直す前の Keycloak の管理のトークンは残らない。
 
 ディストリビューションのドメイン名（`dXXXX.cloudfront.net`）は、パスキーの RP ID になるので変えない。スタックは消してもディストリビューションが残る作り（`DeletionPolicy: Retain`）にしてある。
 
-リバースプロキシの記録は、CloudWatch Logs の `/aws/lambda/web/gekko13-entry` にある。送り先が見つからないと `no-target`、つながらないと `upstream-failed` の行が出る。
+リバースプロキシの記録は、CloudWatch Logs の `/aws/lambda/web/gekko13-entry` にある。転送先が見つからないと `no-target`、つながらないと `upstream-failed` の行が出る。
 
 ## ダッシュボードで観察する
 `aws/deploy.sh` が、CloudWatch のダッシュボード `gekko13` を作る（スタック `gekko13-dashboard`）。URL は、スタックの出力 `DashboardUrl` にある。
 
-| 段 | 見るもの |
+| ステップ | 見るもの |
 |---|---|
 | 1 | 推移（インスタンス数、マネージドスケーリングの値、タスク数、Aurora の ACU）。いまの値は、グラフの右端で読む |
 | 2 | 性能（サービスごとのメモリと CPU、Aurora の接続数、CloudFront の 5xx の割合） |
-| 3 | 入口のリバースプロキシの応答、主の流れの監査の記録、サービスごとの失敗の合計、各サービスが起動を終えた時刻 |
+| 3 | 入口のリバースプロキシの応答、メインフローの監査の記録、サービスごとの失敗の合計、各サービスが起動を終えた時刻 |
 
-マネージドスケーリングの値は、要るインスタンスの数を動いている数で割った割合で、100 がちょうど足りている状態である。100 を超えると、インスタンスを増やす。メトリクスの参照は 30 個で、無料枠（3 つまで、1 つに 50 まで）に収まる。下の段のログの集計は、開いて読み込むたびに、読んだ量の料金がかかる（無料枠は月 5 GB）。時間の幅を広げすぎない。
+マネージドスケーリングの値は、要るインスタンスの数を動いている数で割った割合で、100 がちょうど足りている状態である。100 を超えると、インスタンスを増やす。メトリクスの参照は 30 個で、無料枠（3 つまで、1 つに 50 まで）に収まる。下の行のログの集計は、開いて読み込むたびに、読んだ量の料金がかかる（無料枠は月 5 GB）。時間の幅を広げすぎない。
 
-## インスタンスを止めて、主の流れが続くかを確かめる
-主の流れを、案の提示のあとで待たせる。その会話の案の提示を出したインスタンスを止め、ログインし直さずに照合と監査まで通るかを見る（plan.md の D1-a3）。インスタンスを起こし、`aws/deploy.sh` を回してから使う。
+## インスタンスを止めて、メインフローが続くかを確かめる
+メインフローを、案の提示のあとで待たせる。その会話の案の提示を出したインスタンスを止め、ログインし直さずに照合と監査まで通るかを見る（plan.md の D1-a3）。インスタンスを起動し、`aws/deploy.sh` を回してから使う。
 
 ```sh
 GEKKO13_STOP_HOW=ec2 aws/d1a3-failover.sh   # EC2 の API で予告なしに止める（ドレインが働かない、いちばん厳しい条件）
@@ -205,15 +205,15 @@ GEKKO13_STOP_HOW=asg aws/d1a3-failover.sh   # ASG を通して止める（ライ
 ```
 
 - 止める前に、全部のサービスの 2 タスクが、別々のインスタンスにあるかを確かめる。同じインスタンスに 2 つあれば、片方を止めて置き直させる（3 回まで）。分かれなければ、何も止めずに終わる。止める直前にも確かめる。
-- 止めたあとは、ASG が代わりのインスタンスを起こす。終わったら `aws/scale.sh down` で 0 に戻す。
+- 止めたあとは、ASG が代わりのインスタンスを起動する。終わったら `aws/scale.sh down` で 0 に戻す。
 - 結果は `local/run/d1a3-failover/<時刻>/result.md` に書く（`local/down.sh` で消えるので、残すものは先に写す）。
 
-期待する結果: `止めたあとの続き` と `止めてから 60 秒後に新しく始めた流れ` が、どちらも `yes` になる。入口の失敗の数は 0 になる。1 回は約 10 分（止めてから 480 秒、入口を見続ける）。起こす、送る、2 つの止め方、0 に戻すまでを通すと、約 45 分で約 0.3 ドルだった（推定。2026-11-24。[findings 5-34](knowledge/findings/5-34.md)）。
+期待する結果: `止めたあとの続き` と `止めてから 60 秒後に新しく始めた流れ` が、どちらも `yes` になる。入口の失敗の数は 0 になる。1 回は約 10 分（止めてから 480 秒、入口を見続ける）。起動する、送る、2 つの止め方、0 に戻すまでを通すと、約 45 分で約 0.3 ドルだった（推定。2026-11-24。[findings 5-34](knowledge/findings/5-34.md)）。
 
-どこで待ったかは、各サービスのログの `call_retry` の行で読む。`phase` は `handshake`（握手で黙った）か `response`（つないだあとの失敗）、`ms` はその 1 回の経過、`retried` は送り直したかである。
+どこで待ったかは、各サービスのログの `call_retry` の行で読む。`phase` は `handshake`（ハンドシェイクで黙った）か `response`（つないだあとの失敗）、`ms` はその 1 回の経過、`retried` はリトライしたかである。
 
 ## 使わない間の費用
-使わない間は、`aws/scale.sh down` でタスクとインスタンスを 0 にするだけにし、スタックは消さない。戻すのは `aws/scale.sh up` だけで足りる。ディストリビューションは有効なまま残り、送り先のタスクがない間は、リバースプロキシが 503 の `no target` を返す。
+使わない間は、`aws/scale.sh down` でタスクとインスタンスを 0 にするだけにし、スタックは消さない。戻すのは `aws/scale.sh up` だけで足りる。ディストリビューションは有効なまま残り、転送先のタスクがない間は、リバースプロキシが 503 の `no target` を返す。
 
 止めている間に残る固定費は、次の 5 つである。入口のリバースプロキシには固定費がない（[AWS の費用の見込み](#aws-の費用の見込み)）。
 - Cloud Map のホストゾーン（月 0.5 ドル）
@@ -270,7 +270,7 @@ SPIRE のルート CA を消すと、次に作るときは新しい根になる�
 | Aurora Serverless v2 の計算 | 1 ACU 時間 0.15 ドル（料金の API、2026-11-21）。最大 2 ACU | つながりがある間と、なくなってから 5 分。止まれば 0 |
 | Aurora の保存 | 1 GB 月 0.12 ドル（料金の API、2026-11-21） | db のスタックがある間 |
 | EFS（Standard） | 1 GB あたり月 0.36 ドル。使うのは数 MB | network のスタックがある間 |
-| ECR、CloudWatch Logs、SSM | ほぼ 0（保存と取り込みの従量。SSM の標準のパラメーターは無料）。ECR は、Keycloak と auth のイメージで約 1 GB 増え、月約 0.1 ドル（推定） | 使った分 |
+| ECR、CloudWatch Logs、SSM | ほぼ 0（保存とプルの従量。SSM の標準のパラメーターは無料）。ECR は、Keycloak と auth のイメージで約 1 GB 増え、月約 0.1 ドル（推定） | 使った分 |
 | CloudFront のディストリビューション | 月の固定費はない。リクエストと転送の従量（試しの分はごく小さい。推定） | 使った分 |
 | Egress-only のインターネットゲートウェイ | 追加の料金はない（資料。2026-11-19）。EC2 の転送の従量はかかる | — |
 
@@ -287,8 +287,8 @@ SPIRE のルート CA を消すと、次に作るときは新しい根になる�
 - **`aws/deploy.sh` が「Templates with a size greater than 51,200 bytes」で止まる:** 送る前のコメントの除去が効いていない。`aws/deploy.sh` は ECS とアプリのテンプレートの行頭のコメントを除いてから送る。コメントでない行が増えて 51,200 バイトを超えたら、テンプレートをさらに分ける（[findings 4-12](knowledge/findings/4-12.md)）。
 - **起動テンプレートを変えたのに、インスタンスが古いまま:** スタックの更新の前から起きていたインスタンスは、古い起動テンプレートのまま残る。インスタンスの大きさを変えたときは、`aws/scale.sh down` で 0 にしてから起動する（[findings 4-14](knowledge/findings/4-14.md)）。
 - **auth が「Error reading certificate or key from file」で起きない:** インスタンスの helper の設定（`/etc/gekko13/spire/helper.conf`）に `key_file_mode = 0640` がない。古い起動テンプレートのインスタンスで起きる。インスタンスを入れ替える（[findings 4-13](knowledge/findings/4-13.md)）。
-- **インスタンスが予告なく入れ替わった:** スポットの中断か、中断の危険が高まったインスタンスの入れ替え（CapacityRebalance）である。ECS のエージェントが、予告を受けてタスクを別のインスタンスへ逃がす。1 タスクのサービス（主の流れの 5 つ）は、別のインスタンスで起き直すまで止まり、メモリに持つ状態（セッション、会話、契約）は消える（推定。冗長化は D1-a3 で行う）。spire-server、auth、keycloak は 2 タスクで、データは Aurora に残る。`aws autoscaling describe-scaling-activities` で理由を見る。
-- **CloudFront を通すと 503 の `no target` になる:** リバースプロキシが、送り先の SRV を見つけられない。タスクが正常でないか、まだ起きていない。`aws servicediscovery get-instances-health-status --service-id <id>` で見る（id は `gekko13-apps` か `gekko13-flow` の出力）。タスクのヘルスチェックのパスが 200 を返すかを確かめる。
+- **インスタンスが予告なく入れ替わった:** スポットの中断か、中断の危険が高まったインスタンスの入れ替え（CapacityRebalance）である。ECS のエージェントが、予告を受けてタスクを別のインスタンスへ逃がす。1 タスクのサービス（メインフローの 5 つ）は、別のインスタンスで起き直すまで止まり、メモリに持つ状態（セッション、会話、契約）は消える（推定。冗長化は D1-a3 で行う）。spire-server、auth、keycloak は 2 タスクで、データは Aurora に残る。`aws autoscaling describe-scaling-activities` で理由を見る。
+- **CloudFront を通すと 503 の `no target` になる:** リバースプロキシが、転送先の SRV を見つけられない。タスクが正常でないか、まだ起きていない。`aws servicediscovery get-instances-health-status --service-id <id>` で見る（id は `gekko13-apps` か `gekko13-flow` の出力）。タスクのヘルスチェックのパスが 200 を返すかを確かめる。
 - **CloudFront を通すと 502 の `bad gateway` になる:** リバースプロキシが、見つけたタスクにつながらない。リバースプロキシの記録の `upstream-failed` を見る。インスタンスのグループが、リバースプロキシのグループから動的なポート（32768〜65535）を受けているかを確かめる。
 - **CloudFront を通すと 403 になる:** リバースプロキシのリソースポリシーが、このディストリビューションを許していない。`aws lambda-web get-resource-policy` で、`aws:SourceArn` がディストリビューションの ARN かを確かめる。
 - **アプリのスタックの作成が、サービスを作るところで止まる:** 基盤のスタックから消したサービスが、まだ DRAINING で残っているおそれがある（推定）。`aws/deploy.sh` は 10 分まで待つ。それでも止まれば、`aws ecs describe-services` で状態を見て、待ってから回し直す。

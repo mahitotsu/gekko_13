@@ -5,8 +5,8 @@
 **読み手:** この検証に後から加わる開発者と、新しい会話の AI エージェント。AWS と OAuth の基礎は知っている前提。読むと、今どこまで確かめたかと、自分で回す方法が分かる。
 
 ## 答え
-- **基盤（第 1 部）:** ECS on EC2 と SPIRE で、ワークロードの身元と mTLS を、インスタンスの数と AZ に依らず作れた。事実は [事実の索引](docs/knowledge/README.md#事実の索引) の 1〜3 章。
-- **仕組み（第 2 部。完成）:** 7 つのサービスを ECS に載せた。顧客のアプリ、営業 AI エージェント、事務サービス、保険会社のシステム、ログインサーバー、認可サーバー、監査サービスである。防御がすべてある状態で、27 のシナリオすべての手口が止まった（手元と AWS）。インスタンスを 1 台止めても、主の流れは照合と監査まで続いた。結論と信頼できる範囲は [report.md](docs/report.md)。
+- **基盤（第 1 部）:** ECS on EC2 と SPIRE で、ワークロード ID と mTLS を、インスタンスの数と AZ に依らず作れた。事実は [事実の索引](docs/knowledge/README.md#事実の索引) の 1〜3 章。
+- **仕組み（第 2 部。完成）:** 7 つのサービスを ECS に載せた。顧客のアプリ、営業 AI エージェント、事務サービス、保険会社のシステム、ログインサーバー、認可サーバー、監査サービスである。防御がすべてある状態で、27 のシナリオすべての手口が止まった（手元と AWS）。インスタンスを 1 台止めても、メインフローは照合と監査まで続いた。結論と信頼できる範囲は [report.md](docs/report.md)。
 - **費用と待ち時間:** 使わない間は月約 0.7 ドル、動かす間は 1 時間約 0.2 ドル（どちらも請求からの推定）。0 から使えるまで 5〜7 分かかる。
 
 ## 読む順番
@@ -23,16 +23,16 @@
 | 用語の意味 | [docs/glossary.md](docs/glossary.md) |
 
 ## 最短の使い方
-前提: Node.js 24 以上、docker（buildx を含む）、openssl、AWS CLI v2。Java、Python、Go の試験とビルドは docker の中で回すので、手元に入れなくてよい。
+前提: Node.js 24 以上、docker（buildx を含む）、openssl、AWS CLI v2。Java、Python、Go のテストとビルドは docker の中で回すので、手元に入れなくてよい。
 
 ```sh
 npm ci
 npm test
 ```
 
-期待する結果: 型の検査と lint が通り、TypeScript の試験が `118 passed`、Python の試験が `28 passed`、Go の試験が `ok` になる。Java の試験は、イメージのビルドの中で回る。
+期待する結果: 型の検査と lint が通り、TypeScript のテストが `118 passed`、Python のテストが `28 passed`、Go のテストが `ok` になる。Java のテストは、イメージのビルドの中で回る。
 
-主の流れを手元で通すときは、`local/up.sh` で全部のサービスを立て、Docker のブラウザで `node scripts/ui-flow.ts` を回す。AWS で作って動かす手順も含めて、[docs/runbook.md](docs/runbook.md) にある。
+メインフローを手元で通すときは、`local/up.sh` で全部のサービスを立て、Docker のブラウザで `node scripts/ui-flow.ts` を回す。AWS で作って動かす手順も含めて、[docs/runbook.md](docs/runbook.md) にある。
 
 ## 持ち主と、更新のきっかけ
 - **持ち主:** このリポジトリの持ち主。質問はリポジトリの持ち主に送る。
