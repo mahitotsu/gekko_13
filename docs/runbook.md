@@ -75,6 +75,41 @@ npm run scenarios:local
 
 期待する結果: `Tests 15 passed (15)` と出る。各件の手口と、断られた応答は、`local/run/scenarios/` の JSONL に 1 行ずつ残る（`SCENARIO_OUT` で置き場所を替えられる）。`"harmed":true` の行があれば、被害が出ている。確かめの役のコンテナは `gekko13-probe-` で始まり、`local/up.sh probes` を回し直すと立て直される。
 
+## 攻撃のシナリオを AWS で確かめる
+D1 の 15 のシナリオを、AWS の基盤で回す。画面のシナリオ 8 を除く 14 件は、確かめの役と試験の本体を 1 つのタスクで動かす（[判断 66](design-decisions.md)）。シナリオ 8 は、手元のブラウザから入口に向けて回す。費用がかかるので、始める前に持ち主に確かめる。
+
+1. 確かめの役の SPIRE の登録を作って送り、主の流れを起こす。
+
+```sh
+GEKKO13_SCENARIOS=true aws/deploy.sh
+aws/scale.sh up
+```
+
+2. 確かめの役のタスクを起こし、記録を写す。`up` は、登録がないか、主の流れが起きていなければ、何もせずに止まる。回し直すときは、`up` をもう一度回す（新しいタスクが 1 回回す）。
+
+```sh
+aws/scenarios.sh up
+aws/scenarios.sh results
+```
+
+期待する結果: `SCENARIO_DONE exit=0` と `記録 14 件を local/run/scenarios/d1-aws.jsonl に写した` と出る。`"harmed":true` の行があれば、被害が出ている。
+
+3. シナリオ 8 を、手元のブラウザ（前の節と同じ Playwright）から入口に向けて回す。被害は、監査の担当として監査サービスの突き合わせを読んで判定する（`SCENARIO_TARGET=aws`）。パスワードは画面に出さず、環境変数で渡す。
+
+```sh
+DEMO_PASSWORD=$(aws ssm get-parameter --region ap-northeast-1 --name /gekko13/login/demo-password --with-decryption --query Parameter.Value --output text) \
+PUBLIC_ORIGIN=https://<配信の名前> SCENARIO_TARGET=aws SCENARIO_OUT=local/run/scenarios/ui8-aws.jsonl \
+npx vitest run --config vitest.scenarios.config.ts test/scenarios/ui8.test.ts
+```
+
+4. 片づける。確かめの役のスタックを消すのは、持ち主に確かめてから行う。スタックが残っている間は、`aws/scale.sh` と `aws/deploy.sh` が止まる。登録は、台が起きているうちにフラグなしで送って消し、registrar のログに `deleted scenario role entry` が 6 行出たことを確かめてから 0 台にする。
+
+```sh
+aws/scenarios.sh down
+aws/deploy.sh
+aws/scale.sh down
+```
+
 ## AWS で作る
 作る前に、変更をコミットしておく。イメージのタグは、イメージごとの材料のコミットした中身から作る（`scripts/image-tag.sh`）。材料にコミットしていない変更があると、`aws/deploy.sh` は `材料にコミットしていない変更がある` と出して止まる。材料が変わらないイメージは作り直さず、そのタスクも入れ替わらない。どのコミットから作ったかは、イメージのラベル `org.opencontainers.image.revision` に残る。
 
